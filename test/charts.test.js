@@ -148,3 +148,26 @@ test('veldig lang tittel brytes med width og overflow', function () {
   assert.ok(opt.title.textStyle.width > 0);
   assert.strictEqual(opt.title.text, long);
 });
+
+test('partiesOnX: stolper får partifarge per kategori, tidligere serie lysere', function () {
+  var d = { categories: ['Arbeiderpartiet', 'Høyre'], series: [{ name: '2021', data: [26, 20] }, { name: '2025', data: [28, 14] }] };
+  var opt = charts.buildOption(d, o({ chartType: 'hbar', partiesOnX: true }));
+  assert.strictEqual(opt.series[0].data[0].itemStyle.color, charts.PARTY_COLORS.Ap);
+  assert.strictEqual(opt.series[1].data[1].itemStyle.color, charts.PARTY_COLORS.H);
+  assert.strictEqual(opt.series[0].data[0].itemStyle.opacity, 0.45);
+  assert.strictEqual(opt.series[1].data[0].itemStyle.opacity, 1);
+  assert.strictEqual(opt.series[1].data[0].value, 28);
+  assert.strictEqual(opt.legend.data.length, 2);
+  assert.strictEqual(opt.legend.data[0].itemStyle.opacity, 0.45);
+  assert.strictEqual(opt.legend.data[1].itemStyle.opacity, 1);
+});
+
+test('stolpediagram viser alle kategorietiketter (interval 0)', function () {
+  var h = charts.buildOption(mk(1), o({ chartType: 'hbar' }));
+  assert.strictEqual(h.yAxis.axisLabel.interval, 0);
+  assert.ok(!h.yAxis.axisLabel.hideOverlap);
+  var b = charts.buildOption(mk(1), o({ chartType: 'bar' }));
+  assert.strictEqual(b.xAxis.axisLabel.interval, 0);
+  var l = charts.buildOption(mk(1), o({ chartType: 'line' }));
+  assert.strictEqual(l.xAxis.axisLabel.hideOverlap, true);
+});

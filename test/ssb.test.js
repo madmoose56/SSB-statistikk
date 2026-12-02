@@ -82,3 +82,20 @@ test('toSeries med fast dimensjon og flere serier (syntetisk 2x2x2)', function (
     { name: 'Beta', data: [7, 8] }
   ]);
 });
+
+test('tidSelection beholder eksplisitte perioder (mer enn to) og begrenser til delområde', function () {
+  var all = ['2009', '2013', '2017', '2021', '2025'];
+  var tpl = ['2013', '2017', '2021', '2025'];
+  assert.deepStrictEqual(ssb.tidSelection(tpl, all, '2013', '2025'), ['2013', '2017', '2021', '2025']);
+  assert.deepStrictEqual(ssb.tidSelection(tpl, all, '2017', '2021'), ['2017', '2021']);
+  assert.deepStrictEqual(ssb.tidSelection(tpl, all, '2025', '2013'), ['2013', '2017', '2021', '2025']);
+});
+
+test('tidSelection: to perioder, stjerne og top()', function () {
+  var all = ['2009', '2013', '2017', '2021', '2025'];
+  assert.deepStrictEqual(ssb.tidSelection(['2021', '2025'], all, '2013', '2025'), ['2013', '2025']);
+  assert.deepStrictEqual(ssb.tidSelection(['2021', '2025'], all, '2021', '2021'), ['2021']);
+  assert.strictEqual(ssb.tidSelection('*', all, '2009', '2025'), '*');
+  assert.deepStrictEqual(ssb.tidSelection('*', all, '2013', '2021'), ['2013', '2017', '2021']);
+  assert.deepStrictEqual(ssb.tidSelection('top(1)', all, '2017', '2017'), ['2017']);
+});

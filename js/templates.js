@@ -15,7 +15,7 @@
       title: 'Stortingsvalg: oppslutning per parti',
       tableId: '08092',
       selections: { Region: '0', PolitParti: '*', ContentsCode: 'GodkjenteProsent', Tid: ['2021', '2025'] },
-      xDim: 'PolitParti', seriesDim: 'Tid', chartType: 'bar', unit: 'prosent', decimals: 1,
+      xDim: 'PolitParti', seriesDim: 'Tid', chartType: 'hbar', unit: 'prosent', decimals: 1,
       userChoices: ['period', 'region'],
       notes: 'Region: 0 = hele landet, ellers fylke (kode fra tabellen). Tid: valgår, siste to som standard.'
     },
@@ -24,7 +24,7 @@
       title: 'Kommunestyrevalg: oppslutning i kommunen',
       tableId: '10804',
       selections: { Region: '0301', StemmeTidspktNyn: '0', PartiValglistebm: '*', ContentsCode: 'RoysterP', Tid: ['2019', '2023'] },
-      xDim: 'PartiValglistebm', seriesDim: 'Tid', chartType: 'bar', unit: 'prosent', decimals: 1,
+      xDim: 'PartiValglistebm', seriesDim: 'Tid', chartType: 'hbar', unit: 'prosent', decimals: 1,
       userChoices: ['period', 'region'],
       notes: 'Siste valg er 2023 (tabellen oppdateres etter valget i 2027).'
     },

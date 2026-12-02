@@ -159,6 +159,9 @@
       st.subtitle = '';
       st.period = { from: null, to: null };
       App.meta = null;
+      App.clearChart();
+      $('error').hidden = true;
+      $('status').textContent = '';
       App.selectTheme(t.theme);
       App.buildSettings();
       var token = ++App.token;
@@ -242,7 +245,10 @@
 
       var tid = App.meta && App.meta.Tid;
       if (tid && (t.userChoices.indexOf('period') >= 0)) {
-        var opts = tid.codes.map(function (c, i) { return [c, tid.labels[i]]; });
+        var opts = [];
+        tid.codes.forEach(function (c, i) {
+          if (!Array.isArray(t.selections.Tid) || t.selections.Tid.length <= 2 || t.selections.Tid.indexOf(c) >= 0) { opts.push([c, tid.labels[i]]); }
+        });
         var sel = t.selections.Tid;
         if (Array.isArray(sel) || sel === '*') {
           var f = select(opts, st.period.from, function (v) { st.period.from = v; App.render(); });
@@ -315,15 +321,7 @@
       if (st.region && 'Region' in sel && t.xDim !== 'Region') { sel.Region = st.region; }
       var tid = App.meta && App.meta.Tid, p = st.period;
       if (tid && p.from && p.to && t.userChoices.indexOf('period') >= 0) {
-        var a = tid.codes.indexOf(p.from), b = tid.codes.indexOf(p.to);
-        if (a > b) { var x = a; a = b; b = x; }
-        if (Array.isArray(t.selections.Tid)) {
-          sel.Tid = a === b ? [tid.codes[a]] : [tid.codes[a], tid.codes[b]];
-        } else if (t.selections.Tid === '*') {
-          sel.Tid = (a === 0 && b === tid.codes.length - 1) ? '*' : tid.codes.slice(a, b + 1);
-        } else {
-          sel.Tid = [tid.codes[b]];
-        }
+        sel.Tid = S.ssb.tidSelection(t.selections.Tid, tid.codes, p.from, p.to);
       }
       return sel;
     },
@@ -396,6 +394,7 @@
         })
         .catch(function (err) {
           if (token !== App.token) { return; }
+          App.clearChart();
           $('status').textContent = '';
           var e = $('error');
           e.textContent = (err && (err.userMessage || err.message)) || 'Noe gikk galt';
@@ -404,13 +403,21 @@
     },
 
     // ---- tegning ----
+    clearChart: function () {
+      App.data = null;
+      if (App.chart) { App.chart.dispose(); App.chart = null; }
+      $('chart').style.transform = '';
+      $('chartbox').style.height = '';
+      $('empty').hidden = false;
+    },
+
     draw: function () {
       var d = App.data, st = App.state;
       if (!d || !window.echarts) { return; }
       var t = d.template;
       var opt = S.charts.buildOption(d.series, {
         aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: st.subtitle,
-        source: d.source, unit: t.unit, decimals: t.decimals, parties: t.seriesDim === 'PolitParti' || t.seriesDim === 'PartiValglistebm'
+        source: d.source, unit: t.unit, decimals: t.decimals, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
       });
       var size = S.charts.exportSize(st.aspect);
       var host = $('chart');

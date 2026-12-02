@@ -105,6 +105,22 @@
     return { categories: dims[xi].labels.slice(), series: series };
   }
 
+  // Tid-utvalg ut fra malens Tid, tabellens koder og valgt fra/til.
+  // Eksplisitt liste med flere enn to perioder beholdes (kun delområde fra..til); ellers [fra, til] eller kodeområde for '*'.
+  function tidSelection(tplTid, allCodes, from, to) {
+    var isArr = Object.prototype.toString.call(tplTid) === '[object Array]';
+    var pool = isArr && tplTid.length > 2 ? tplTid : allCodes;
+    var a = pool.indexOf(from), b = pool.indexOf(to);
+    if (a < 0 || b < 0) { return tplTid; }
+    if (a > b) { var x = a; a = b; b = x; }
+    if (isArr) {
+      if (tplTid.length > 2) { return pool.slice(a, b + 1); }
+      return a === b ? [pool[a]] : [pool[a], pool[b]];
+    }
+    if (tplTid === '*') { return (a === 0 && b === pool.length - 1) ? '*' : pool.slice(a, b + 1); }
+    return [pool[b]];
+  }
+
   function userError(msg) {
     var e = new Error(msg);
     e.userMessage = msg;
@@ -152,6 +168,7 @@
     buildMetadataUrl: buildMetadataUrl,
     parseJsonStat: parseJsonStat,
     toSeries: toSeries,
+    tidSelection: tidSelection,
     fetchTable: fetchTable
   };
 });

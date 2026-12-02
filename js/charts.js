@@ -61,6 +61,10 @@
     var categories = (data && data.categories) || [];
     var seriesIn = (data && data.series) || [];
 
+    var onX = !!opts.partiesOnX && !isLine;
+    var n = seriesIn.length;
+    function seriesOpacity(i) { return onX && n > 1 && i < n - 1 ? 0.45 : 1; }
+
     var series = seriesIn.map(function (s, i) {
       var color = opts.parties ? partyColor(s.name) : fallbackPalette[i % fallbackPalette.length];
       var out = {
@@ -69,6 +73,13 @@
         data: s.data.slice(),
         itemStyle: { color: color }
       };
+      if (onX) {
+        var op = seriesOpacity(i);
+        out.itemStyle = { color: '#777777', opacity: op };
+        out.data = s.data.map(function (v, k) {
+          return { value: v, itemStyle: { color: partyColor(categories[k]), opacity: op } };
+        });
+      }
       if (isLine) {
         out.connectNulls = false;
         out.symbol = 'circle';
@@ -80,8 +91,13 @@
 
     var catAxis = {
       type: 'category', data: categories,
-      axisLabel: { fontSize: fs.axis, color: '#333', hideOverlap: true }
+      axisLabel: { fontSize: fs.axis, color: '#333' }
     };
+    if (isLine) { catAxis.axisLabel.hideOverlap = true; }
+    else {
+      catAxis.axisLabel.interval = 0;
+      if (!horizontal && categories.length > 8) { catAxis.axisLabel.rotate = 30; }
+    }
     var valAxis = {
       type: 'value',
       axisLabel: { fontSize: fs.axis, color: '#333', formatter: function (v) { return fmt(v); } },
@@ -122,6 +138,7 @@
       legend: {
         type: 'plain', top: legendTop, left: margin, right: margin, width: titleWidth, height: legendH,
         textStyle: { fontSize: fs.legend, color: '#333' },
+        data: onX ? seriesIn.map(function (se, i) { return { name: se.name, itemStyle: { color: '#777777', opacity: seriesOpacity(i) } }; }) : undefined,
         itemWidth: 28, itemHeight: 16, pageIconSize: 16
       },
       grid: { left: margin, right: margin, top: legendTop + legendH + 32, bottom: sourceH + 72, containLabel: true },
