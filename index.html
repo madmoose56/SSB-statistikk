@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f4e79">
+<title>SSB-statistikk</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --blue: #1f4e79; --line: #d5dcdb; --bg: #f3f6f5; --muted: #5b6664; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1a1f1e; background: var(--bg); }
+  header { background: var(--blue); color: #fff; padding: 14px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px 0; max-width: 1400px; margin: 0 auto; }
+  .tab { font: inherit; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  .tab[aria-selected="true"] { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; max-width: 1400px; margin: 0 auto; padding: 16px 20px 20px; align-items: start; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .panel h2 { margin: 0 0 8px; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .tpl { display: block; width: 100%; text-align: left; font: inherit; padding: 9px 10px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  .tpl[aria-pressed="true"] { border-color: var(--blue); background: #e8f0f7; }
+  .field { margin: 0 0 12px; }
+  .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 3px; }
+  .field input, .field select { width: 100%; font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .status { font-size: 14px; color: var(--muted); margin: 0 0 8px; min-height: 21px; }
+  .error { background: #fdecea; color: #8a1c14; border: 1px solid #f3b8b3; border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; }
+  .chartbox { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: 100%; position: relative; }
+  .chartinner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .empty { color: var(--muted); padding: 40px 10px; text-align: center; }
+  footer { max-width: 1400px; margin: 0 auto; padding: 8px 20px 28px; font-size: 14px; color: var(--muted); }
+  footer a { color: var(--blue); }
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+    .side { display: contents; }
+    #tplpanel { order: 1; } main { order: 2; } #settings { order: 3; }
+    .tabs { padding: 10px 12px 0; }
+    .tab { padding: 8px 12px; }
+    footer { padding: 8px 12px 28px; }
+  }
+</style>
+</head>
+<body>
+<header><h1>SSB-statistikk</h1></header>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Tema"></nav>
+<div class="layout">
+  <div class="side">
+    <section class="panel" id="tplpanel"><h2>Maler</h2><div id="templates"></div></section>
+    <section class="panel" id="settings" hidden><h2>Innstillinger</h2><div id="settingsBody"></div></section>
+  </div>
+  <main>
+    <div class="status" id="status"></div>
+    <div class="error" id="error" hidden role="alert"></div>
+    <div class="chartbox" id="chartbox"><div class="empty" id="empty">Velg et tema og en mal for å lage et diagram.</div><div class="chartinner" id="chart"></div></div>
+  </main>
+</div>
+<footer>
+  Kilde: Statistisk sentralbyrå (SSB), CC BY 4.0 ·
+  <a href="personvern.html">Personvern</a> · <a href="support.html">Støtte</a><br>
+  Versjon 1
+</footer>
+
+<script src="js/format.js"></script>
+<script src="js/ssb.js"></script>
+<script src="js/cache.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/charts.js"></script>
+<!-- ECharts: CDN foreløpig, skal legges lokalt (oppgave 10) -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.SSBStat;
+  var THEMES = [
+    { id: 'valg', label: 'Valg' }, { id: 'arbeid', label: 'Arbeid' },
+    { id: 'innvandring', label: 'Innvandring' }, { id: 'okonomi', label: 'Økonomi' }
+  ];
+  var TTL_MS = 24 * 3600 * 1000;
+  var MAX_MONTHS = 120;
+
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    var k;
+    for (k in (attrs || {})) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+        if (k === 'text') { e.textContent = attrs[k]; } else { e.setAttribute(k, attrs[k]); }
+      }
+    }
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+  function $(id) { return document.getElementById(id); }
+
+  function makeStorage() {
+    try {
+      var t = window.localStorage;
+      t.setItem('ssbstat-test', '1'); t.removeItem('ssbstat-test');
+      return t;
+    } catch (e) {
+      var mem = {};
+      return {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+        setItem: function (k, v) { mem[k] = v; }
+      };
+    }
+  }
+
+  function isExpr(v) { return typeof v === 'string' && (v === '*' || /[()]/.test(v)); }
+
+  var App = {
+    state: { theme: 'valg', templateId: null, period: { from: null, to: null }, region: null, variant: null,
+             chartType: 'line', aspect: '16:9', title: '', subtitle: '' },
+    cache: null, limiter: null,
+    data: null,        // { series, info, template }
+    meta: null,        // { tid: {codes, labels}, region: {codes, labels} } for valgt mal
+    token: 0,
+    chart: null,
+
+    init: function () {
+      App.cache = S.cache.createCache({ storage: makeStorage() });
+      App.limiter = S.cache.createLimiter({ max: 30, windowMs: 60000 });
+      window.addEventListener('resize', App.fit);
+      App.selectTheme('valg');
+    },
+
+    selectTheme: function (theme) {
+      App.state.theme = theme;
+      var tabs = $('tabs');
+      tabs.innerHTML = '';
+      THEMES.forEach(function (t) {
+        var b = el('button', { 'class': 'tab', type: 'button', role: 'tab', 'aria-selected': String(t.id === theme), text: t.label });
+        b.onclick = function () { App.selectTheme(t.id); };
+        tabs.appendChild(b);
+      });
+      var list = $('templates');
+      list.innerHTML = '';
+      S.templates.byTheme(theme).forEach(function (t) {
+        var b = el('button', { 'class': 'tpl', type: 'button', 'aria-pressed': String(t.id === App.state.templateId), text: t.title });
+        b.onclick = function () { App.selectTemplate(t.id); };
+        list.appendChild(b);
+      });
+    },
+
+    template: function () { return S.templates.getTemplate(App.state.templateId); },
+
+    selectTemplate: function (id) {
+      var t = S.templates.getTemplate(id);
+      if (!t) { return; }
+      var st = App.state;
+      st.templateId = id;
+      st.theme = t.theme;
+      st.region = typeof t.selections.Region === 'string' ? t.selections.Region : null;
+      st.variant = t.variants ? t.variants[0].id : null;
+      st.chartType = t.chartType;
+      st.aspect = '16:9';
+      st.title = t.title;
+      st.subtitle = '';
+      st.period = { from: null, to: null };
+      App.meta = null;
+      App.selectTheme(t.theme);
+      App.buildSettings();
+      var token = ++App.token;
+      App.loadMeta(t).then(function (meta) {
+        if (token !== App.token) { return; }
+        App.meta = meta;
+        App.initPeriod(t);
+        App.buildSettings();
+        App.render();
+      });
+    },
+
+    // ---- metadata (periode og region) ----
+    loadMeta: function (t) {
+      var url = S.ssb.buildMetadataUrl(t.tableId);
+      var hit = App.cache.get(url);
+      if (hit && Date.now() - hit.savedAt < TTL_MS) { return Promise.resolve(hit.value); }
+      function reduce(json) {
+        var out = {};
+        ['Tid', 'Region'].forEach(function (id) {
+          var d = json.dimension && json.dimension[id];
+          if (!d) { return; }
+          var cat = d.category, codes = [], i;
+          if (Object.prototype.toString.call(cat.index) === '[object Array]') { codes = cat.index.slice(); }
+          else { Object.keys(cat.index).forEach(function (k) { codes[cat.index[k]] = k; }); }
+          var labels = codes.map(function (c) { return (cat.label && cat.label[c]) || c; });
+          out[id] = { codes: codes, labels: labels };
+        });
+        return out;
+      }
+      return App.limiter.acquire().then(function () { return fetch(url); }).then(function (res) {
+        if (!res.ok) { throw new Error('metadata ' + res.status); }
+        return res.json();
+      }).then(function (json) {
+        var meta = reduce(json);
+        App.cache.set(url, meta);
+        return meta;
+      }).catch(function () {
+        return hit ? hit.value : null;
+      });
+    },
+
+    initPeriod: function (t) {
+      var tid = App.meta && App.meta.Tid;
+      var p = App.state.period;
+      if (!tid) { return; }
+      var sel = t.selections.Tid, n = tid.codes.length;
+      if (Array.isArray(sel)) {
+        p.from = sel[0]; p.to = sel[sel.length - 1];
+      } else if (sel === '*') {
+        var span = tid.codes[0] && /M/.test(tid.codes[0]) ? MAX_MONTHS : 40;
+        p.from = tid.codes[Math.max(0, n - span)]; p.to = tid.codes[n - 1];
+      } else {
+        p.from = p.to = tid.codes[n - 1];
+      }
+    },
+
+    // ---- innstillinger ----
+    buildSettings: function () {
+      var t = App.template(), st = App.state;
+      var box = $('settingsBody');
+      box.innerHTML = '';
+      $('settings').hidden = !t;
+      if (!t) { return; }
+
+      function field(label, control) {
+        var id = 'f' + Math.random().toString(36).slice(2, 8);
+        control.id = id;
+        return el('div', { 'class': 'field' }, [el('label', { 'for': id, text: label }), control]);
+      }
+      function select(options, value, onchange) {
+        var s = el('select');
+        options.forEach(function (o) {
+          var op = el('option', { value: o[0], text: o[1] });
+          if (o[0] === value) { op.selected = true; }
+          s.appendChild(op);
+        });
+        s.onchange = function () { onchange(s.value); };
+        return s;
+      }
+
+      var tid = App.meta && App.meta.Tid;
+      if (tid && (t.userChoices.indexOf('period') >= 0)) {
+        var opts = tid.codes.map(function (c, i) { return [c, tid.labels[i]]; });
+        var sel = t.selections.Tid;
+        if (Array.isArray(sel) || sel === '*') {
+          var f = select(opts, st.period.from, function (v) { st.period.from = v; App.render(); });
+          var to = select(opts, st.period.to, function (v) { st.period.to = v; App.render(); });
+          var f1 = el('div', { 'class': 'field' }, [el('label', { text: 'Fra' }), f]);
+          var f2 = el('div', { 'class': 'field' }, [el('label', { text: 'Til' }), to]);
+          box.appendChild(el('div', { 'class': 'row2' }, [f1, f2]));
+        } else {
+          box.appendChild(field('Periode', select(opts.slice().reverse(), st.period.to, function (v) {
+            st.period.from = st.period.to = v; App.render();
+          })));
+        }
+      }
+
+      var reg = App.meta && App.meta.Region;
+      if (reg && t.userChoices.indexOf('region') >= 0 && t.xDim !== 'Region') {
+        var all = reg.codes.map(function (c, i) { return { code: c, label: reg.labels[i] }; });
+        all.sort(function (a, b) { return a.label.localeCompare(b.label, 'nb'); });
+        var filter = el('input', { type: 'search', placeholder: 'Filtrer regioner' });
+        var rs = el('select');
+        var fill = function () {
+          var q = filter.value.toLowerCase();
+          rs.innerHTML = '';
+          all.forEach(function (r) {
+            if (r.code !== st.region && q && r.label.toLowerCase().indexOf(q) < 0) { return; }
+            var op = el('option', { value: r.code, text: r.label });
+            if (r.code === st.region) { op.selected = true; }
+            rs.appendChild(op);
+          });
+        };
+        fill();
+        filter.oninput = fill;
+        rs.onchange = function () { st.region = rs.value; App.render(); };
+        var wrap = el('div', { 'class': 'field' }, [el('label', { text: 'Region' }), filter, rs]);
+        filter.style.marginBottom = '6px';
+        box.appendChild(wrap);
+      }
+
+      if (t.variants) {
+        box.appendChild(field('Variant', select(t.variants.map(function (v) { return [v.id, v.label]; }), st.variant,
+          function (v) { st.variant = v; App.render(); })));
+      }
+
+      box.appendChild(el('div', { 'class': 'row2' }, [
+        field('Diagramtype', select([['line', 'Linje'], ['bar', 'Søyle'], ['hbar', 'Liggende søyle']], st.chartType,
+          function (v) { st.chartType = v; App.draw(); })),
+        field('Format', select([['16:9', '16:9'], ['1:1', '1:1']], st.aspect,
+          function (v) { st.aspect = v; App.draw(); }))
+      ]));
+
+      var ti = el('input', { type: 'text', value: st.title });
+      ti.oninput = function () { st.title = ti.value; App.draw(); };
+      box.appendChild(field('Tittel', ti));
+      var su = el('input', { type: 'text', value: st.subtitle, placeholder: 'Valgfri undertittel' });
+      su.oninput = function () { st.subtitle = su.value; App.draw(); };
+      box.appendChild(field('Undertittel', su));
+    },
+
+    // ---- datauthenting ----
+    selections: function (t) {
+      var st = App.state, sel = {}, k;
+      for (k in t.selections) {
+        if (Object.prototype.hasOwnProperty.call(t.selections, k)) { sel[k] = t.selections[k]; }
+      }
+      if (t.variants) {
+        t.variants.forEach(function (v) {
+          if (v.id === st.variant) { for (k in v.selections) { sel[k] = v.selections[k]; } }
+        });
+      }
+      if (st.region && 'Region' in sel && t.xDim !== 'Region') { sel.Region = st.region; }
+      var tid = App.meta && App.meta.Tid, p = st.period;
+      if (tid && p.from && p.to && t.userChoices.indexOf('period') >= 0) {
+        var a = tid.codes.indexOf(p.from), b = tid.codes.indexOf(p.to);
+        if (a > b) { var x = a; a = b; b = x; }
+        if (Array.isArray(t.selections.Tid)) {
+          sel.Tid = a === b ? [tid.codes[a]] : [tid.codes[a], tid.codes[b]];
+        } else if (t.selections.Tid === '*') {
+          sel.Tid = (a === 0 && b === tid.codes.length - 1) ? '*' : tid.codes.slice(a, b + 1);
+        } else {
+          sel.Tid = [tid.codes[b]];
+        }
+      }
+      return sel;
+    },
+
+    fixedFor: function (t, sel) {
+      var fixed = {}, k;
+      for (k in sel) {
+        if (Object.prototype.hasOwnProperty.call(sel, k) && k !== t.xDim && k !== t.seriesDim &&
+            typeof sel[k] === 'string' && !isExpr(sel[k])) { fixed[k] = sel[k]; }
+      }
+      return fixed;
+    },
+
+    // Utvalg av kategorier etter henting (topp N, utelate samlekoder).
+    shape: function (t, parsed, data) {
+      var rule = { keep: function () { return true; }, top: 0 };
+      if (t.id === 'valg-storting-parti' || t.id === 'valg-kommune-parti') {
+        rule = { keep: function () { return true; }, top: 12 };
+      } else if (t.id === 'innv-landbakgrunn-top10') {
+        rule = { keep: function (c) { return c !== '000' && c !== '990'; }, top: 10 };
+      } else if (t.id === 'innv-andel-kommune') {
+        rule = { keep: function (c) { return /^\d{4}$/.test(c); }, top: 15 };
+      }
+      if (t.xDim === 'Tid' && !rule.top) { return data; }
+      var dim = null;
+      parsed.dimensions.forEach(function (d) { if (d.id === t.xDim) { dim = d; } });
+      var idx = [];
+      data.categories.forEach(function (_, i) {
+        if (!rule.keep(dim.codes[i])) { return; }
+        // utelat kategorier uten tall i noen serie (f.eks. partier som ikke stilte)
+        var any = data.series.some(function (s) { return s.data[i] !== null; });
+        if (any) { idx.push(i); }
+      });
+      if (rule.top) {
+        var first = data.series[data.series.length - 1].data;
+        idx.sort(function (a, b) {
+          var va = first[a] === null ? -Infinity : first[a], vb = first[b] === null ? -Infinity : first[b];
+          return vb - va;
+        });
+        idx = idx.slice(0, rule.top);
+      }
+      return {
+        categories: idx.map(function (i) { return data.categories[i]; }),
+        series: data.series.map(function (s) {
+          return { name: s.name, data: idx.map(function (i) { return s.data[i]; }) };
+        })
+      };
+    },
+
+    render: function () {
+      var t = App.template();
+      if (!t) { return; }
+      var token = ++App.token;
+      var sel = App.selections(t);
+      var url = S.ssb.buildDataUrl(t.tableId, sel);
+      $('error').hidden = true;
+      $('status').textContent = 'Henter data …';
+      S.ssb.fetchTable(url, { fetch: function (u) { return fetch(u); }, cache: App.cache, limiter: App.limiter, ttlMs: TTL_MS })
+        .then(function (res) {
+          if (token !== App.token) { return; }
+          var data = S.ssb.toSeries(res.parsed, { xDim: t.xDim, seriesDim: t.seriesDim, fixed: App.fixedFor(t, sel) });
+          data = App.shape(t, res.parsed, data);
+          var tid = null;
+          res.parsed.dimensions.forEach(function (d) { if (d.id === 'Tid') { tid = d; } });
+          var last = tid ? tid.labels[tid.labels.length - 1] : '–';
+          var date = S.format.formatDate(new Date(res.savedAt));
+          App.data = { series: data, template: t, savedAt: res.savedAt, source: 'Kilde: SSB, tabell ' + t.tableId + ' · hentet ' + date };
+          $('status').textContent = 'Data fra ' + date + ' · siste periode ' + last + (res.stale ? ' (offline)' : '');
+          App.draw();
+        })
+        .catch(function (err) {
+          if (token !== App.token) { return; }
+          $('status').textContent = '';
+          var e = $('error');
+          e.textContent = (err && (err.userMessage || err.message)) || 'Noe gikk galt';
+          e.hidden = false;
+        });
+    },
+
+    // ---- tegning ----
+    draw: function () {
+      var d = App.data, st = App.state;
+      if (!d || !window.echarts) { return; }
+      var t = d.template;
+      var opt = S.charts.buildOption(d.series, {
+        aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: st.subtitle,
+        source: d.source, unit: t.unit, decimals: t.decimals, parties: t.seriesDim === 'PolitParti' || t.seriesDim === 'PartiValglistebm'
+      });
+      var size = S.charts.exportSize(st.aspect);
+      var host = $('chart');
+      $('empty').hidden = true;
+      if (App.chart) { App.chart.dispose(); App.chart = null; }
+      host.style.width = size.width + 'px';
+      host.style.height = size.height + 'px';
+      App.chart = window.echarts.init(host, null, { width: size.width, height: size.height });
+      App.chart.setOption(opt);
+      App.fit();
+    },
+
+    fit: function () {
+      var box = $('chartbox'), host = $('chart');
+      if (!App.chart) { return; }
+      var size = S.charts.exportSize(App.state.aspect);
+      var scale = box.clientWidth / size.width;
+      host.style.transform = 'scale(' + scale + ')';
+      box.style.height = Math.round(size.height * scale) + 'px';
+    }
+  };
+
+  window.App = App;
+  App.init();
+})();
+</script>
+</body>
+</html>
