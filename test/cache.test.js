@@ -171,3 +171,35 @@ test('limiter: 31. kall venter til klokken er flyttet 60 s', async function () {
   assert.strictEqual(sleeps.length, 1);
   assert.ok(clock.now() - start >= 60000);
 });
+
+function badBodies() {
+  return [
+    { name: 'json() avvises', res: { ok: true, status: 200, json: function () { return Promise.reject(new SyntaxError('x')); } } },
+    { name: 'ugyldig JSON-stat', res: okResponse({ foo: 1 }) }
+  ];
+}
+
+test('fetchTable: json()/parse-feil uten cache gir userMessage', async function () {
+  var cases = badBodies();
+  for (var i = 0; i < cases.length; i++) {
+    var res = cases[i].res;
+    var t = setup(function () { return Promise.resolve(res); });
+    await assert.rejects(ssb.fetchTable('http://u/1', t.deps), function (e) {
+      return e.userMessage === 'Noe gikk galt hos SSB, prøv igjen senere';
+    }, cases[i].name);
+  }
+});
+
+test('fetchTable: json()/parse-feil med utløpt cache gir stale', async function () {
+  var cases = badBodies();
+  for (var i = 0; i < cases.length; i++) {
+    var bad = false;
+    var res = cases[i].res;
+    var t = setup(function () { return Promise.resolve(bad ? res : okResponse(JSON_FIXTURE)); });
+    await ssb.fetchTable('http://u/1', t.deps);
+    t.clock.advance(120000);
+    bad = true;
+    var r = await ssb.fetchTable('http://u/1', t.deps);
+    assert.strictEqual(r.stale, true, cases[i].name);
+  }
+});

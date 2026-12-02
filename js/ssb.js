@@ -129,6 +129,7 @@
       if (hit) {
         return { parsed: hit.value, savedAt: hit.savedAt, fromCache: true, stale: true };
       }
+      if (!err || !err.userMessage) { throw userError('Noe gikk galt hos SSB, prøv igjen senere'); }
       throw err;
     }
 
