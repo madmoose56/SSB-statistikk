@@ -1,0 +1,147 @@
+(function (root, f) {
+  if (typeof module === 'object' && module.exports) { module.exports = f(require('./format.js')); }
+  else { (root.SSBStat = root.SSBStat || {}).charts = f(root.SSBStat && root.SSBStat.format); }
+})(this, function (format) {
+  'use strict';
+
+  var PARTY_COLORS = {
+    Ap: '#E4002B', H: '#0065F1', FrP: '#003D7C', SV: '#D6336C', Sp: '#00843D',
+    V: '#00A19A', KrF: '#E8B100', MDG: '#6BAA2C', R: '#8B0000', Andre: '#9AA0A6'
+  };
+
+  var PARTY_ALIASES = {
+    'arbeiderpartiet': 'Ap', 'h\u00f8yre': 'H', 'fremskrittspartiet': 'FrP',
+    'sosialistisk venstreparti': 'SV', 'senterpartiet': 'Sp', 'venstre': 'V',
+    'kristelig folkeparti': 'KrF', 'milj\u00f8partiet de gr\u00f8nne': 'MDG', 'r\u00f8dt': 'R',
+    'andre': 'Andre', 'andre partier': 'Andre'
+  };
+
+  var fallbackPalette = [
+    '#1F77B4', '#E07B00', '#2CA02C', '#9467BD', '#8C564B',
+    '#17A2B8', '#C2185B', '#7F7F7F', '#BCBD22', '#5C6BC0'
+  ];
+
+  function hash(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+    return h;
+  }
+
+  function partyColor(name) {
+    var s = String(name === null || name === undefined ? '' : name);
+    if (Object.prototype.hasOwnProperty.call(PARTY_COLORS, s)) { return PARTY_COLORS[s]; }
+    var key = PARTY_ALIASES[s.toLowerCase().replace(/^\s+|\s+$/g, '')];
+    if (key) { return PARTY_COLORS[key]; }
+    return fallbackPalette[hash(s) % fallbackPalette.length];
+  }
+
+  function exportSize(aspect) {
+    return aspect === '1:1' ? { width: 1080, height: 1080 } : { width: 1920, height: 1080 };
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function buildOption(data, opts) {
+    opts = opts || {};
+    var size = exportSize(opts.aspect);
+    var square = opts.aspect === '1:1';
+    var fs = square
+      ? { title: 40, sub: 26, axis: 22, legend: 22, source: 20 }
+      : { title: 44, sub: 28, axis: 24, legend: 24, source: 22 };
+    var margin = 48;
+    var decimals = opts.decimals === undefined ? 0 : opts.decimals;
+    var unit = opts.unit ? '\u00a0' + opts.unit : '';
+    var fmt = function (n) { return format.formatNumber(n, decimals); };
+    var chartType = opts.chartType || 'line';
+    var horizontal = chartType === 'hbar';
+    var isLine = chartType === 'line';
+    var categories = (data && data.categories) || [];
+    var seriesIn = (data && data.series) || [];
+
+    var series = seriesIn.map(function (s, i) {
+      var color = opts.parties ? partyColor(s.name) : fallbackPalette[i % fallbackPalette.length];
+      var out = {
+        name: s.name,
+        type: isLine ? 'line' : 'bar',
+        data: s.data.slice(),
+        itemStyle: { color: color }
+      };
+      if (isLine) {
+        out.connectNulls = false;
+        out.symbol = 'circle';
+        out.symbolSize = 8;
+        out.lineStyle = { color: color, width: 4 };
+      }
+      return out;
+    });
+
+    var catAxis = {
+      type: 'category', data: categories,
+      axisLabel: { fontSize: fs.axis, color: '#333', hideOverlap: true }
+    };
+    var valAxis = {
+      type: 'value',
+      axisLabel: { fontSize: fs.axis, color: '#333', formatter: function (v) { return fmt(v); } },
+      name: opts.unit || '',
+      nameTextStyle: { fontSize: fs.axis, color: '#333' }
+    };
+    if (horizontal) { catAxis.inverse = true; }
+
+    var titleWidth = size.width - 2 * margin;
+    var legendTop = opts.subtitle ? fs.title + fs.sub + 40 : fs.title + 36;
+
+    return {
+      animation: false,
+      backgroundColor: '#ffffff',
+      color: fallbackPalette,
+      title: {
+        text: opts.title || '',
+        subtext: opts.subtitle || undefined,
+        left: margin, top: 24,
+        textStyle: { fontSize: fs.title, fontWeight: 'bold', color: '#111', width: titleWidth, overflow: 'break' },
+        subtextStyle: { fontSize: fs.sub, color: '#555', width: titleWidth, overflow: 'break' }
+      },
+      legend: {
+        type: 'scroll', top: legendTop, left: margin, right: margin,
+        textStyle: { fontSize: fs.legend, color: '#333' },
+        itemWidth: 28, itemHeight: 16, pageIconSize: 16
+      },
+      grid: { left: margin, right: margin, top: legendTop + fs.legend + 48, bottom: fs.source + 80, containLabel: true },
+      tooltip: {
+        trigger: horizontal ? 'item' : 'axis',
+        formatter: function (params) {
+          var list = Array.isArray(params) ? params : [params];
+          if (!list.length) { return ''; }
+          var head = esc(list[0].axisValueLabel !== undefined ? list[0].axisValueLabel : (list[0].name || ''));
+          var rows = list.map(function (p) {
+            var v = p.value;
+            if (Array.isArray(v)) { v = v[v.length - 1]; }
+            var txt = (v === null || v === undefined || typeof v !== 'number' || isNaN(v))
+              ? 'ikke tilgjengelig' : fmt(v) + unit;
+            return (p.marker || '') + esc(p.seriesName) + ': ' + txt;
+          });
+          return head + '<br/>' + rows.join('<br/>');
+        }
+      },
+      xAxis: horizontal ? valAxis : catAxis,
+      yAxis: horizontal ? catAxis : valAxis,
+      series: series,
+      graphic: [{
+        type: 'text',
+        left: margin, bottom: 24,
+        z: 100,
+        style: { text: opts.source || '', fontSize: fs.source, fill: '#555', width: titleWidth, overflow: 'break' }
+      }]
+    };
+  }
+
+  return {
+    buildOption: buildOption,
+    exportSize: exportSize,
+    partyColor: partyColor,
+    PARTY_COLORS: PARTY_COLORS,
+    fallbackPalette: fallbackPalette
+  };
+});
