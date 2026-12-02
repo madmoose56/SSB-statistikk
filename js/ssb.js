@@ -105,6 +105,51 @@
     return { categories: dims[xi].labels.slice(), series: series };
   }
 
+  // Andel i prosent per serie (hver serie = ett valgår): verdi / sum av alle kategorier i serien * 100.
+  // null forblir null (parti som ikke stilte), aldri 0. Serie uten tall gir bare null.
+  function toShare(data) {
+    return {
+      categories: data.categories.slice(),
+      series: data.series.map(function (s) {
+        var total = 0, i;
+        for (i = 0; i < s.data.length; i++) { if (s.data[i] !== null) { total += s.data[i]; } }
+        return {
+          name: s.name,
+          data: s.data.map(function (v) { return v === null || !(total > 0) ? null : v / total * 100; })
+        };
+      })
+    };
+  }
+
+  // Dropper kategorier uten tall i alle serier (og de keep(i) avviser). Som standard sorteres kategoriene
+  // etter siste serie, synkende, null sist (stabilt); opts.sort === false beholder opprinnelig rekkefølge.
+  // opts.top begrenser antall kategorier etter sortering.
+  function orderByLast(data, opts) {
+    opts = opts || {};
+    var idx = [], i;
+    for (i = 0; i < data.categories.length; i++) {
+      if (opts.keep && !opts.keep(i)) { continue; }
+      var any = false;
+      for (var s = 0; s < data.series.length; s++) { if (data.series[s].data[i] !== null) { any = true; } }
+      if (any) { idx.push(i); }
+    }
+    if (opts.sort !== false && data.series.length) {
+      var last = data.series[data.series.length - 1].data;
+      idx.sort(function (a, b) {
+        var va = last[a] === null ? -Infinity : last[a], vb = last[b] === null ? -Infinity : last[b];
+        if (va === vb) { return a - b; }
+        return vb > va ? 1 : -1;
+      });
+    }
+    if (opts.top) { idx = idx.slice(0, opts.top); }
+    return {
+      categories: idx.map(function (k) { return data.categories[k]; }),
+      series: data.series.map(function (se) {
+        return { name: se.name, data: idx.map(function (k) { return se.data[k]; }) };
+      })
+    };
+  }
+
   // Tid-utvalg ut fra malens Tid, tabellens koder og valgt fra/til.
   // Eksplisitt liste med flere enn to perioder beholdes (kun delområde fra..til); ellers [fra, til] eller kodeområde for '*'.
   function tidSelection(tplTid, allCodes, from, to) {
@@ -168,6 +213,8 @@
     buildMetadataUrl: buildMetadataUrl,
     parseJsonStat: parseJsonStat,
     toSeries: toSeries,
+    toShare: toShare,
+    orderByLast: orderByLast,
     tidSelection: tidSelection,
     fetchTable: fetchTable
   };

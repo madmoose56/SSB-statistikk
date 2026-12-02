@@ -349,30 +349,15 @@
       } else if (t.id === 'innv-andel-kommune') {
         rule = { keep: function (c) { return /^\d{4}$/.test(c); }, top: 15 };
       }
-      if (t.xDim === 'Tid' && !rule.top) { return data; }
+      if (t.share) { data = S.ssb.toShare(data); }
+      if (t.xDim === 'Tid' && !rule.top) {
+        // tidsakse: behold rekkefølgen; dropp år uten tall bare når malen ber om det (valg-deltakelse)
+        return t.dropEmpty ? S.ssb.orderByLast(data, { sort: false }) : data;
+      }
       var dim = null;
       parsed.dimensions.forEach(function (d) { if (d.id === t.xDim) { dim = d; } });
-      var idx = [];
-      data.categories.forEach(function (_, i) {
-        if (!rule.keep(dim.codes[i])) { return; }
-        // utelat kategorier uten tall i noen serie (f.eks. partier som ikke stilte)
-        var any = data.series.some(function (s) { return s.data[i] !== null; });
-        if (any) { idx.push(i); }
-      });
-      if (rule.top) {
-        var first = data.series[data.series.length - 1].data;
-        idx.sort(function (a, b) {
-          var va = first[a] === null ? -Infinity : first[a], vb = first[b] === null ? -Infinity : first[b];
-          return vb - va;
-        });
-        idx = idx.slice(0, rule.top);
-      }
-      return {
-        categories: idx.map(function (i) { return data.categories[i]; }),
-        series: data.series.map(function (s) {
-          return { name: s.name, data: idx.map(function (i) { return s.data[i]; }) };
-        })
-      };
+      // utelat kategorier uten tall i noen serie (partier som ikke stilte); sorter etter siste serie synkende, null sist
+      return S.ssb.orderByLast(data, { top: rule.top, sort: !!rule.top, keep: function (i) { return rule.keep(dim.codes[i]); } });
     },
 
     render: function () {
@@ -464,7 +449,7 @@
       var t = d.template;
       var opt = S.charts.buildOption(d.series, {
         aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: App.fullSubtitle(),
-        source: d.source, unit: t.unit, decimals: t.decimals, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
+        source: d.source, unit: t.unit, decimals: t.decimals, connectGaps: !!t.connectGaps, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
       });
       var size = S.charts.exportSize(st.aspect);
       var host = $('chart');

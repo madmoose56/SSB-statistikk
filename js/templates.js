@@ -23,10 +23,11 @@
       id: 'valg-kommune-parti', theme: 'valg',
       title: 'Kommunestyrevalg: oppslutning i kommunen',
       tableId: '10804',
-      selections: { Region: '0301', StemmeTidspktNyn: '0', PartiValglistebm: '*', ContentsCode: 'RoysterP', Tid: ['2019', '2023'] },
+      selections: { Region: '0301', StemmeTidspktNyn: '0', PartiValglistebm: '*', ContentsCode: 'Royster', Tid: ['2019', '2023'] },
       xDim: 'PartiValglistebm', seriesDim: 'Tid', chartType: 'hbar', unit: 'prosent', decimals: 1,
+      share: true,
       userChoices: ['period', 'region'],
-      notes: 'Siste valg er 2023 (tabellen oppdateres etter valget i 2027).'
+      notes: 'Siste valg er 2023 (tabellen oppdateres etter valget i 2027). RoysterP gir alltid 100 for «Stemmer i alt», så malen henter antall stemmer og appen regner andel (share).'
     },
     {
       id: 'valg-deltakelse', theme: 'valg',
@@ -34,6 +35,7 @@
       tableId: '13151',
       selections: { Valgtype: ['1', '2'], Kjonn: '0', ContentsCode: 'Valgdeltakelse', Tid: '*' },
       xDim: 'Tid', seriesDim: 'Valgtype', chartType: 'line', unit: 'prosent', decimals: 1,
+      connectGaps: true, dropEmpty: true,
       userChoices: ['period'],
       notes: 'Valgtype 1 = kommunestyre- og fylkestingsvalg, 2 = stortingsvalg.'
     },

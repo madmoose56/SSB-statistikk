@@ -13,7 +13,7 @@
     'arbeiderpartiet': 'Ap', 'h\u00f8yre': 'H', 'fremskrittspartiet': 'FrP',
     'sosialistisk venstreparti': 'SV', 'senterpartiet': 'Sp', 'venstre': 'V',
     'kristelig folkeparti': 'KrF', 'milj\u00f8partiet de gr\u00f8nne': 'MDG', 'r\u00f8dt': 'R',
-    'andre': 'Andre', 'andre partier': 'Andre'
+    'andre': 'Andre', 'andre partier': 'Andre', 'andre lister': 'Andre', 'lokale lister': 'Andre'
   };
 
   var fallbackPalette = [
@@ -81,7 +81,7 @@
         });
       }
       if (isLine) {
-        out.connectNulls = false;
+        out.connectNulls = !!opts.connectGaps;
         out.symbol = 'circle';
         out.symbolSize = 8;
         out.lineStyle = { color: color, width: 4 };
