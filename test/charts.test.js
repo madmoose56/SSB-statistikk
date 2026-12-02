@@ -99,10 +99,39 @@ test('exportSize', function () {
   assert.deepStrictEqual(charts.exportSize('1:1'), { width: 1080, height: 1080 });
 });
 
-test('15 serier gir scroll-legend uten feil', function () {
+test('15 serier gir plain legend med 15 distinkte farger', function () {
   var opt = charts.buildOption(mk(15), o());
   assert.strictEqual(opt.series.length, 15);
-  assert.strictEqual(opt.legend.type, 'scroll');
+  assert.notStrictEqual(opt.legend.type, 'scroll');
+  var colors = {};
+  opt.series.forEach(function (s) { colors[s.itemStyle.color] = true; });
+  assert.strictEqual(Object.keys(colors).length, 15);
+});
+
+test('fallbackPalette har minst 15 unike farger', function () {
+  var u = {};
+  charts.fallbackPalette.forEach(function (c) { u[c] = true; });
+  assert.ok(Object.keys(u).length >= 15);
+});
+
+['16:9', '1:1'].forEach(function (aspect) {
+  test('lang tittel skyver legend og grid ned (' + aspect + ')', function () {
+    var long = new Array(30).join('Veldig lang tittel ');
+    var s = charts.buildOption(mk(3), o({ aspect: aspect, title: 'Kort', subtitle: 'Sub' }));
+    var l = charts.buildOption(mk(3), o({ aspect: aspect, title: long, subtitle: long }));
+    assert.ok(l.legend.top > s.legend.top);
+    assert.ok(l.grid.top > s.grid.top);
+    assert.ok(l.grid.top >= l.legend.top + l.legend.height);
+  });
+  test('mange serier gir høyere legend og lavere grid (' + aspect + ')', function () {
+    var a = charts.buildOption(mk(2), o({ aspect: aspect }));
+    var d15 = mk(15);
+    d15.series.forEach(function (x, i) { x.name = 'Serie med langt navn nummer ' + i; });
+    var b = charts.buildOption(d15, o({ aspect: aspect }));
+    assert.ok(b.legend.height > a.legend.height);
+    assert.ok(b.grid.top >= b.legend.top + b.legend.height);
+    assert.ok(b.grid.top > a.grid.top);
+  });
 });
 
 test('skriftst\u00f8rrelse avhenger av aspect, deterministisk', function () {

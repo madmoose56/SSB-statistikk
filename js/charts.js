@@ -18,7 +18,8 @@
 
   var fallbackPalette = [
     '#1F77B4', '#E07B00', '#2CA02C', '#9467BD', '#8C564B',
-    '#17A2B8', '#C2185B', '#7F7F7F', '#BCBD22', '#5C6BC0'
+    '#17A2B8', '#C2185B', '#7F7F7F', '#BCBD22', '#5C6BC0',
+    '#00695C', '#F4511E', '#6D4C41', '#AD1457', '#827717'
   ];
 
   function hash(s) {
@@ -90,7 +91,22 @@
     if (horizontal) { catAxis.inverse = true; }
 
     var titleWidth = size.width - 2 * margin;
-    var legendTop = opts.subtitle ? fs.title + fs.sub + 40 : fs.title + 36;
+    function lineCount(text, fontSize, width) {
+      var chars = String(text || '').length;
+      return Math.max(1, Math.ceil(chars * fontSize * 0.62 / width));
+    }
+    var titleH = lineCount(opts.title, fs.title, titleWidth) * Math.round(fs.title * 1.3);
+    var subH = opts.subtitle ? lineCount(opts.subtitle, fs.sub, titleWidth) * Math.round(fs.sub * 1.3) + 8 : 0;
+    var legendTop = 24 + titleH + subH + 24;
+    var legendLines = 1;
+    var lineW = 0;
+    seriesIn.forEach(function (s) {
+      var w = 28 + 8 + String(s.name).length * fs.legend * 0.62 + 24;
+      if (lineW > 0 && lineW + w > titleWidth) { legendLines++; lineW = 0; }
+      lineW += w;
+    });
+    var legendH = seriesIn.length ? legendLines * Math.round(fs.legend * 1.5) : 0;
+    var sourceH = lineCount(opts.source, fs.source, titleWidth) * Math.round(fs.source * 1.3);
 
     return {
       animation: false,
@@ -104,11 +120,11 @@
         subtextStyle: { fontSize: fs.sub, color: '#555', width: titleWidth, overflow: 'break' }
       },
       legend: {
-        type: 'scroll', top: legendTop, left: margin, right: margin,
+        type: 'plain', top: legendTop, left: margin, right: margin, width: titleWidth, height: legendH,
         textStyle: { fontSize: fs.legend, color: '#333' },
         itemWidth: 28, itemHeight: 16, pageIconSize: 16
       },
-      grid: { left: margin, right: margin, top: legendTop + fs.legend + 48, bottom: fs.source + 80, containLabel: true },
+      grid: { left: margin, right: margin, top: legendTop + legendH + 32, bottom: sourceH + 72, containLabel: true },
       tooltip: {
         trigger: horizontal ? 'item' : 'axis',
         formatter: function (params) {
