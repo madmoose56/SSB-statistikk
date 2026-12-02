@@ -60,13 +60,21 @@
     for (var n = 0; n < json.value.length; n++) {
       values.push(isMissing(json, n) ? null : json.value[n]);
     }
+    // SSB-statusliste per celle: '.' = ikke aktuelt (f.eks. ikke valg), '..' = tall mangler; ellers null
+    var statuses = [];
+    for (var q = 0; q < json.value.length; q++) {
+      var st = json.status;
+      var sv = st ? (Object.prototype.toString.call(st) === '[object Array]' ? st[q] : st[String(q)]) : null;
+      statuses.push(sv === undefined || sv === null ? null : String(sv));
+    }
     var px = (json.extension && json.extension.px) || {};
     return {
       label: json.label,
       updated: json.updated,
       tableId: px.tableid || '',
       dimensions: dims,
-      values: values
+      values: values,
+      statuses: statuses
     };
   }
 
@@ -95,12 +103,16 @@
 
     var series = [];
     for (var s = 0; s < dims[si].codes.length; s++) {
-      var data = [];
+      var data = [], status = [];
       for (var x = 0; x < dims[xi].codes.length; x++) {
-        var v = parsed.values[base + s * strides[si] + x * strides[xi]];
+        var cell = base + s * strides[si] + x * strides[xi];
+        var v = parsed.values[cell];
         data.push(v === undefined ? null : v);
+        status.push(parsed.statuses ? parsed.statuses[cell] : null);
       }
-      series.push({ name: dims[si].labels[s], data: data });
+      var entry = { name: dims[si].labels[s], data: data };
+      if (opts.status) { entry.status = status; }
+      series.push(entry);
     }
     return { categories: dims[xi].labels.slice(), series: series };
   }
@@ -130,7 +142,12 @@
     for (i = 0; i < data.categories.length; i++) {
       if (opts.keep && !opts.keep(i)) { continue; }
       var any = false;
-      for (var s = 0; s < data.series.length; s++) { if (data.series[s].data[i] !== null) { any = true; } }
+      for (var s = 0; s < data.series.length; s++) {
+        var se = data.series[s];
+        if (se.data[i] !== null) { any = true; }
+        // tall som mangler (status '..') er et synlig hull, ikke et år uten valg ('.')
+        else if (se.status && se.status[i] && se.status[i] !== '.') { any = true; }
+      }
       if (any) { idx.push(i); }
     }
     if (opts.sort !== false && data.series.length) {
@@ -145,7 +162,9 @@
     return {
       categories: idx.map(function (k) { return data.categories[k]; }),
       series: data.series.map(function (se) {
-        return { name: se.name, data: idx.map(function (k) { return se.data[k]; }) };
+        var o = { name: se.name, data: idx.map(function (k) { return se.data[k]; }) };
+        if (se.status) { o.status = idx.map(function (k) { return se.status[k]; }); }
+        return o;
       })
     };
   }

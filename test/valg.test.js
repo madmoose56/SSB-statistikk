@@ -138,12 +138,55 @@ test('valg-deltakelse: valgtype-serier over tid, null for år uten valg av typen
   assert.strictEqual(r.data.series[0].data[i2023], 62.4);
   assert.strictEqual(r.data.series[1].data[i2023], null);
   assert.ok(r.t.connectGaps, 'linjene må forbindes over år uten valg av typen');
-  // år uten noe valg (f.eks. 1904) droppes
-  var cleaned = ssb.orderByLast(r.data, { sort: false });
-  assert.ok(cleaned.categories.indexOf('1904') < 0);
-  assert.ok(cleaned.categories.indexOf('2025') >= 0);
+  assert.ok(r.t.dropEmpty);
+});
+
+test('valg-deltakelse: 1904 har status ".." (tall mangler) og beholdes som null; år uten valg (".") droppes', function () {
+  var r = load('valg-deltakelse');
+  var d = ssb.toSeries(r.parsed, { xDim: r.t.xDim, seriesDim: r.t.seriesDim, fixed: {}, status: true });
+  var i1904 = d.categories.indexOf('1904');
+  assert.strictEqual(d.series[0].status[i1904], '..');
+  assert.strictEqual(d.series[1].status[i1904], '.');
+  var cleaned = ssb.orderByLast(d, { sort: false });
+  var c1904 = cleaned.categories.indexOf('1904');
+  assert.ok(c1904 >= 0, '1904 (tall mangler) skal beholdes som synlig hull');
+  assert.strictEqual(cleaned.series[0].data[c1904], null);
+  assert.strictEqual(cleaned.series[0].status[c1904], '..');
+  // 1926, 1972 og 1994: status "." i begge serier = ikke valg, droppes
+  ['1926', '1972', '1994'].forEach(function (y) {
+    assert.ok(d.categories.indexOf(y) >= 0);
+    assert.ok(cleaned.categories.indexOf(y) < 0, y + ' skal droppes');
+  });
   assert.strictEqual(cleaned.categories[0], '1829');
   assert.strictEqual(cleaned.categories[cleaned.categories.length - 1], '2025');
+  // uten status-info (gammel oppførsel) droppes alle tomme år
+  assert.ok(ssb.orderByLast(r.data, { sort: false }).categories.indexOf('1904') < 0);
+});
+
+test('connectGaps bygger bro over null men ikke over år der tallet mangler (status "..")', function () {
+  var data = { categories: ['a', 'b', 'c', 'd', 'e'], series: [{ name: 'S', data: [1, null, 3, null, 5], status: [null, '.', null, '..', null] }] };
+  var opt = charts.buildOption(data, { chartType: 'line', connectGaps: true });
+  assert.strictEqual(opt.series.length, 2);
+  assert.ok(opt.series.every(function (s) { return s.name === 'S' && s.connectNulls === true; }));
+  assert.deepStrictEqual(opt.series[0].data, [1, null, 3, null, null]);   // bro a-c over b
+  assert.deepStrictEqual(opt.series[1].data, [null, null, null, null, 5]);
+  // uten '..' forblir det én serie
+  var plain = charts.buildOption({ categories: ['a', 'b'], series: [{ name: 'S', data: [1, 2], status: [null, '.'] }] }, { chartType: 'line', connectGaps: true });
+  assert.strictEqual(plain.series.length, 1);
+  // tooltip viser én rad per navn, helst med tall
+  var html = opt.tooltip.formatter([{ seriesName: 'S', value: null, axisValueLabel: 'd', marker: '' }, { seriesName: 'S', value: null, axisValueLabel: 'd', marker: '' }]);
+  assert.strictEqual(html.split('<br/>').length, 2);
+});
+
+test('footnote: dropEmpty-maler får aksenotatet etter kildelinjen', function () {
+  assert.strictEqual(charts.NO_SCALE_NOTE, 'Kun valgår vises; aksen har ikke jevn tidsskala.');
+  var html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.indexOf('t.dropEmpty ? ') > 0 && html.indexOf('S.charts.NO_SCALE_NOTE') > 0);
+  var opt = charts.buildOption({ categories: ['a'], series: [{ name: 'S', data: [1] }] },
+    { chartType: 'line', source: 'Kilde: SSB, tabell 13151 · hentet 03.12.2026' + String.fromCharCode(10) + charts.NO_SCALE_NOTE });
+  var txt = opt.graphic[0].style.text;
+  assert.strictEqual(txt.indexOf('Kilde: SSB, tabell 13151'), 0);
+  assert.ok(/Kun valgår vises; aksen har ikke jevn tidsskala[.]$/.test(txt));
 });
 
 test('buildOption: connectGaps forbinder linje over null, standard gjør det ikke', function () {

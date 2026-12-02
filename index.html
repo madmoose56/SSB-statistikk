@@ -371,7 +371,7 @@
       S.ssb.fetchTable(url, { fetch: function (u) { return fetch(u); }, cache: App.cache, limiter: App.limiter, ttlMs: TTL_MS })
         .then(function (res) {
           if (token !== App.token) { return; }
-          var data = S.ssb.toSeries(res.parsed, { xDim: t.xDim, seriesDim: t.seriesDim, fixed: App.fixedFor(t, sel) });
+          var data = S.ssb.toSeries(res.parsed, { xDim: t.xDim, seriesDim: t.seriesDim, fixed: App.fixedFor(t, sel), status: !!t.dropEmpty });
           data = App.shape(t, res.parsed, data);
           var tid = null;
           res.parsed.dimensions.forEach(function (d) { if (d.id === 'Tid') { tid = d; } });
@@ -449,7 +449,7 @@
       var t = d.template;
       var opt = S.charts.buildOption(d.series, {
         aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: App.fullSubtitle(),
-        source: d.source, unit: t.unit, decimals: t.decimals, connectGaps: !!t.connectGaps, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
+        source: d.source + (t.dropEmpty ? '\n' + S.charts.NO_SCALE_NOTE : ''), unit: t.unit, decimals: t.decimals, connectGaps: !!t.connectGaps, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
       });
       var size = S.charts.exportSize(st.aspect);
       var host = $('chart');

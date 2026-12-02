@@ -36,6 +36,8 @@
     return fallbackPalette[hash(s) % fallbackPalette.length];
   }
 
+  var NO_SCALE_NOTE = 'Kun valgår vises; aksen har ikke jevn tidsskala.';
+
   function exportSize(aspect) {
     return aspect === '1:1' ? { width: 1080, height: 1080 } : { width: 1920, height: 1080 };
   }
@@ -88,6 +90,25 @@
       }
       return out;
     });
+
+    // connectGaps bygger bro over null, men aldri over år der tallet mangler (status '..'):
+    // slike serier deles i segmenter (samme navn og farge) som hvert for seg kobles over null.
+    if (isLine && opts.connectGaps) {
+      var split = [];
+      series.forEach(function (out, i) {
+        var st = seriesIn[i].status, cuts = [];
+        (st || []).forEach(function (c, k) { if (c === '..') { cuts.push(k); } });
+        if (!cuts.length) { split.push(out); return; }
+        var bounds = [-1].concat(cuts).concat([out.data.length]);
+        for (var b = 0; b < bounds.length - 1; b++) {
+          var seg = {};
+          Object.keys(out).forEach(function (key) { seg[key] = out[key]; });
+          seg.data = out.data.map(function (v, k) { return k > bounds[b] && k < bounds[b + 1] ? v : null; });
+          split.push(seg);
+        }
+      });
+      series = split;
+    }
 
     var catAxis = {
       type: 'category', data: categories,
@@ -151,6 +172,15 @@
           var list = Array.isArray(params) ? params : [params];
           if (!list.length) { return ''; }
           var head = esc(list[0].axisValueLabel !== undefined ? list[0].axisValueLabel : (list[0].name || ''));
+          // delte linjesegmenter har samme navn: vis tall foran «ikke tilgjengelig», én rad per navn
+          var byName = {}, order = [];
+          list.forEach(function (p) {
+            var vv = Array.isArray(p.value) ? p.value[p.value.length - 1] : p.value;
+            var has = typeof vv === 'number' && !isNaN(vv);
+            if (!(p.seriesName in byName)) { byName[p.seriesName] = { p: p, has: has }; order.push(p.seriesName); }
+            else if (has && !byName[p.seriesName].has) { byName[p.seriesName] = { p: p, has: has }; }
+          });
+          list = order.map(function (nm) { return byName[nm].p; });
           var rows = list.map(function (p) {
             var v = p.value;
             if (Array.isArray(v)) { v = v[v.length - 1]; }
@@ -176,6 +206,7 @@
   return {
     buildOption: buildOption,
     exportSize: exportSize,
+    NO_SCALE_NOTE: NO_SCALE_NOTE,
     partyColor: partyColor,
     PARTY_COLORS: PARTY_COLORS,
     fallbackPalette: fallbackPalette
