@@ -105,10 +105,52 @@
     return { categories: dims[xi].labels.slice(), series: series };
   }
 
+  function userError(msg) {
+    var e = new Error(msg);
+    e.userMessage = msg;
+    return e;
+  }
+
+  function messageForStatus(status) {
+    if (status === 429) { return 'SSB er opptatt, prøv igjen om litt'; }
+    if (status === 400 || status === 404) { return 'Fant ikke tabellen – den kan være avsluttet'; }
+    return 'Noe gikk galt hos SSB, prøv igjen senere';
+  }
+
+  function fetchTable(url, deps) {
+    var cache = deps.cache;
+    var now = deps.now || function () { return Date.now(); };
+    var hit = cache.get(url);
+    if (hit && now() - hit.savedAt < deps.ttlMs) {
+      return Promise.resolve({ parsed: hit.value, savedAt: hit.savedAt, fromCache: true, stale: false });
+    }
+
+    function fail(err) {
+      if (hit) {
+        return { parsed: hit.value, savedAt: hit.savedAt, fromCache: true, stale: true };
+      }
+      throw err;
+    }
+
+    return deps.limiter.acquire().then(function () {
+      return deps.fetch(url);
+    }).then(function (res) {
+      if (!res.ok) { throw userError(messageForStatus(res.status)); }
+      return res.json().then(function (json) {
+        var parsed = parseJsonStat(json);
+        cache.set(url, parsed);
+        return { parsed: parsed, savedAt: now(), fromCache: false, stale: false };
+      });
+    }, function () {
+      throw userError('Ingen nettforbindelse');
+    }).catch(fail);
+  }
+
   return {
     buildDataUrl: buildDataUrl,
     buildMetadataUrl: buildMetadataUrl,
     parseJsonStat: parseJsonStat,
-    toSeries: toSeries
+    toSeries: toSeries,
+    fetchTable: fetchTable
   };
 });

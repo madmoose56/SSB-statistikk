@@ -1,0 +1,173 @@
+'use strict';
+var test = require('node:test');
+var assert = require('node:assert');
+var fs = require('node:fs');
+var path = require('node:path');
+var cacheMod = require('../js/cache.js');
+var ssb = require('../js/ssb.js');
+
+var JSON_FIXTURE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'kpi-jsonstat2.json'), 'utf8'));
+
+function fakeStorage(opts) {
+  var data = {};
+  return {
+    data: data,
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+    setItem: function (k, v) {
+      if (opts && opts.throwOnSet) { var e = new Error('full'); e.name = 'QuotaExceededError'; throw e; }
+      data[k] = String(v);
+    }
+  };
+}
+
+function fakeClock(start) {
+  var t = start || 1000000;
+  return { now: function () { return t; }, advance: function (ms) { t += ms; }, set: function (v) { t = v; } };
+}
+
+function okResponse(json) {
+  return { ok: true, status: 200, json: function () { return Promise.resolve(json); } };
+}
+function statusResponse(status) {
+  return { ok: false, status: status, json: function () { return Promise.resolve({}); } };
+}
+function noLimit() { return { acquire: function () { return Promise.resolve(); } }; }
+
+function setup(fetchImpl) {
+  var clock = fakeClock();
+  var storage = fakeStorage();
+  var calls = { n: 0 };
+  var deps = {
+    fetch: function (url) { calls.n++; return fetchImpl(url); },
+    cache: cacheMod.createCache({ storage: storage, now: clock.now }),
+    limiter: noLimit(),
+    ttlMs: 60000,
+    now: clock.now
+  };
+  return { clock: clock, storage: storage, calls: calls, deps: deps };
+}
+
+test('cache: get/set rundtur med savedAt, og null når tom', function () {
+  var clock = fakeClock(5000);
+  var c = cacheMod.createCache({ storage: fakeStorage(), now: clock.now });
+  assert.strictEqual(c.get('x'), null);
+  c.set('x', { a: 1 });
+  assert.deepStrictEqual(c.get('x'), { value: { a: 1 }, savedAt: 5000 });
+});
+
+test('cache: set svelger QuotaExceededError', function () {
+  var c = cacheMod.createCache({ storage: fakeStorage({ throwOnSet: true }), now: fakeClock().now });
+  assert.doesNotThrow(function () { c.set('x', 1); });
+  assert.strictEqual(c.get('x'), null);
+});
+
+test('cache: get tåler ugyldig JSON', function () {
+  var s = fakeStorage();
+  s.setItem('x', '{ikke json');
+  var c = cacheMod.createCache({ storage: s, now: fakeClock().now });
+  assert.strictEqual(c.get('x'), null);
+});
+
+test('fetchTable: andre kall innen ttl gir fromCache uten fetch', async function () {
+  var t = setup(function () { return Promise.resolve(okResponse(JSON_FIXTURE)); });
+  var r1 = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r1.fromCache, false);
+  assert.strictEqual(r1.stale, false);
+  assert.strictEqual(r1.parsed.label, ssb.parseJsonStat(JSON_FIXTURE).label);
+  t.clock.advance(1000);
+  var r2 = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r2.fromCache, true);
+  assert.strictEqual(r2.stale, false);
+  assert.strictEqual(r2.savedAt, r1.savedAt);
+  assert.strictEqual(t.calls.n, 1);
+});
+
+test('fetchTable: utløpt cache hentes på nytt', async function () {
+  var t = setup(function () { return Promise.resolve(okResponse(JSON_FIXTURE)); });
+  await ssb.fetchTable('http://u/1', t.deps);
+  t.clock.advance(60001);
+  var r = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r.fromCache, false);
+  assert.strictEqual(t.calls.n, 2);
+});
+
+test('fetchTable: fetch kaster og utløpt cache finnes gir stale uten exception', async function () {
+  var fail = false;
+  var t = setup(function () {
+    return fail ? Promise.reject(new TypeError('nett')) : Promise.resolve(okResponse(JSON_FIXTURE));
+  });
+  var r1 = await ssb.fetchTable('http://u/1', t.deps);
+  t.clock.advance(120000);
+  fail = true;
+  var r2 = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r2.stale, true);
+  assert.strictEqual(r2.fromCache, true);
+  assert.strictEqual(r2.savedAt, r1.savedAt);
+  assert.strictEqual(r2.parsed.label, r1.parsed.label);
+});
+
+test('fetchTable: HTTP-feil med utløpt cache gir stale', async function () {
+  var status = 200;
+  var t = setup(function () {
+    return Promise.resolve(status === 200 ? okResponse(JSON_FIXTURE) : statusResponse(status));
+  });
+  await ssb.fetchTable('http://u/1', t.deps);
+  t.clock.advance(120000);
+  status = 429;
+  var r = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r.stale, true);
+});
+
+test('fetchTable: ingen nettforbindelse uten cache', async function () {
+  var t = setup(function () { return Promise.reject(new TypeError('nett')); });
+  await assert.rejects(ssb.fetchTable('http://u/1', t.deps), function (e) {
+    return e.userMessage === 'Ingen nettforbindelse';
+  });
+});
+
+test('fetchTable: 429 uten cache gir opptatt-melding', async function () {
+  var t = setup(function () { return Promise.resolve(statusResponse(429)); });
+  await assert.rejects(ssb.fetchTable('http://u/1', t.deps), function (e) {
+    return e.userMessage === 'SSB er opptatt, prøv igjen om litt';
+  });
+});
+
+test('fetchTable: 400 og 404 gir avsluttet-melding', async function () {
+  var codes = [400, 404];
+  for (var i = 0; i < codes.length; i++) {
+    var t = setup(function () { return Promise.resolve(statusResponse(codes[i])); });
+    await assert.rejects(ssb.fetchTable('http://u/1', t.deps), function (e) {
+      return e.userMessage === 'Fant ikke tabellen – den kan være avsluttet';
+    });
+  }
+});
+
+test('fetchTable: andre statuskoder gir generell melding', async function () {
+  var t = setup(function () { return Promise.resolve(statusResponse(500)); });
+  await assert.rejects(ssb.fetchTable('http://u/1', t.deps), function (e) {
+    return typeof e.userMessage === 'string' && e.userMessage.length > 0;
+  });
+});
+
+test('fetchTable: kaller limiter.acquire før fetch', async function () {
+  var order = [];
+  var t = setup(function () { order.push('fetch'); return Promise.resolve(okResponse(JSON_FIXTURE)); });
+  t.deps.limiter = { acquire: function () { order.push('acquire'); return Promise.resolve(); } };
+  await ssb.fetchTable('http://u/1', t.deps);
+  assert.deepStrictEqual(order, ['acquire', 'fetch']);
+});
+
+test('limiter: 31. kall venter til klokken er flyttet 60 s', async function () {
+  var clock = fakeClock();
+  var sleeps = [];
+  var limiter = cacheMod.createLimiter({
+    max: 30, windowMs: 60000, now: clock.now,
+    sleep: function (ms) { sleeps.push(ms); clock.advance(ms); return Promise.resolve(); }
+  });
+  for (var i = 0; i < 30; i++) { await limiter.acquire(); }
+  assert.strictEqual(sleeps.length, 0);
+  var start = clock.now();
+  await limiter.acquire();
+  assert.strictEqual(sleeps.length, 1);
+  assert.ok(clock.now() - start >= 60000);
+});
