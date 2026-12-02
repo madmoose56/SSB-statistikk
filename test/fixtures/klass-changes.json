@@ -1,0 +1,487 @@
+{
+ "kommune": {
+  "codeChanges": [
+   {
+    "oldCode": "1601",
+    "oldName": "Trondheim",
+    "oldShortName": "",
+    "newCode": "5001",
+    "newName": "Trondheim",
+    "newShortName": "",
+    "changeOccurred": "2018-01-01"
+   },
+   {
+    "oldCode": "1942",
+    "oldName": "Nordreisa",
+    "oldShortName": "",
+    "newCode": "1942",
+    "newName": "Nordreisa - Ráisa - Raisi",
+    "newShortName": "",
+    "changeOccurred": "2019-01-01"
+   },
+   {
+    "oldCode": "1567",
+    "oldName": "Rindal",
+    "oldShortName": "",
+    "newCode": "5061",
+    "newName": "Rindal",
+    "newShortName": "",
+    "changeOccurred": "2019-01-01"
+   },
+   {
+    "oldCode": "1103",
+    "oldName": "Stavanger",
+    "oldShortName": "",
+    "newCode": "1103",
+    "newName": "Stavanger",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1141",
+    "oldName": "Finnøy",
+    "oldShortName": "",
+    "newCode": "1103",
+    "newName": "Stavanger",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1142",
+    "oldName": "Rennesøy",
+    "oldShortName": "",
+    "newCode": "1103",
+    "newName": "Stavanger",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1102",
+    "oldName": "Sandnes",
+    "oldShortName": "",
+    "newCode": "1108",
+    "newName": "Sandnes",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1129",
+    "oldName": "Forsand",
+    "oldShortName": "",
+    "newCode": "1108",
+    "newName": "Sandnes",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1504",
+    "oldName": "Ålesund",
+    "oldShortName": "",
+    "newCode": "1507",
+    "newName": "Ålesund",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1523",
+    "oldName": "Ørskog",
+    "oldShortName": "",
+    "newCode": "1507",
+    "newName": "Ålesund",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1529",
+    "oldName": "Skodje",
+    "oldShortName": "",
+    "newCode": "1507",
+    "newName": "Ålesund",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1534",
+    "oldName": "Haram",
+    "oldShortName": "",
+    "newCode": "1507",
+    "newName": "Ålesund",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1546",
+    "oldName": "Sandøy",
+    "oldShortName": "",
+    "newCode": "1507",
+    "newName": "Ålesund",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "0101",
+    "oldName": "Halden",
+    "oldShortName": "",
+    "newCode": "3001",
+    "newName": "Halden",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "5001",
+    "oldName": "Trondheim",
+    "oldShortName": "",
+    "newCode": "5001",
+    "newName": "Trondheim",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "5030",
+    "oldName": "Klæbu",
+    "oldShortName": "",
+    "newCode": "5001",
+    "newName": "Trondheim",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "1942",
+    "oldName": "Nordreisa - Ráisa - Raisi",
+    "oldShortName": "",
+    "newCode": "5428",
+    "newName": "Nordreisa - Ráisa - Raisi",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "5001",
+    "oldName": "Trondheim",
+    "oldShortName": "",
+    "newCode": "5001",
+    "newName": "Trondheim - Tråante",
+    "newShortName": "",
+    "changeOccurred": "2023-01-01"
+   },
+   {
+    "oldCode": "1507",
+    "oldName": "Ålesund",
+    "oldShortName": "",
+    "newCode": "1508",
+    "newName": "Ålesund",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "1507",
+    "oldName": "Ålesund",
+    "oldShortName": "",
+    "newCode": "1580",
+    "newName": "Haram",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "3001",
+    "oldName": "Halden",
+    "oldShortName": "",
+    "newCode": "3101",
+    "newName": "Halden",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "3014",
+    "oldName": "Indre Østfold",
+    "oldShortName": "",
+    "newCode": "3118",
+    "newName": "Indre Østfold",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "3020",
+    "oldName": "Nordre Follo",
+    "oldShortName": "",
+    "newCode": "3207",
+    "newName": "Nordre Follo",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "3019",
+    "oldName": "Vestby",
+    "oldShortName": "",
+    "newCode": "3216",
+    "newName": "Vestby",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "0301",
+    "oldName": "Oslo",
+    "oldShortName": "",
+    "newCode": "0301",
+    "newName": "Oslo - Oslove",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   },
+   {
+    "oldCode": "3118",
+    "oldName": "Indre Østfold",
+    "oldShortName": "",
+    "newCode": "3118",
+    "newName": "Indre Østfold",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   },
+   {
+    "oldCode": "3118",
+    "oldName": "Indre Østfold",
+    "oldShortName": "",
+    "newCode": "3207",
+    "newName": "Nordre Follo",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   },
+   {
+    "oldCode": "3118",
+    "oldName": "Indre Østfold",
+    "oldShortName": "",
+    "newCode": "3216",
+    "newName": "Vestby",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   }
+  ]
+ },
+ "fylke": {
+  "codeChanges": [
+   {
+    "oldCode": "01",
+    "oldName": "Østfold",
+    "oldShortName": "",
+    "newCode": "30",
+    "newName": "Viken",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "02",
+    "oldName": "Akershus",
+    "oldShortName": "",
+    "newCode": "30",
+    "newName": "Viken",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "06",
+    "oldName": "Buskerud",
+    "oldShortName": "",
+    "newCode": "30",
+    "newName": "Viken",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "04",
+    "oldName": "Hedmark",
+    "oldShortName": "",
+    "newCode": "34",
+    "newName": "Innlandet",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "05",
+    "oldName": "Oppland",
+    "oldShortName": "",
+    "newCode": "34",
+    "newName": "Innlandet",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "07",
+    "oldName": "Vestfold",
+    "oldShortName": "",
+    "newCode": "38",
+    "newName": "Vestfold og Telemark",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "08",
+    "oldName": "Telemark",
+    "oldShortName": "",
+    "newCode": "38",
+    "newName": "Vestfold og Telemark",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "09",
+    "oldName": "Aust-Agder",
+    "oldShortName": "",
+    "newCode": "42",
+    "newName": "Agder",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "10",
+    "oldName": "Vest-Agder",
+    "oldShortName": "",
+    "newCode": "42",
+    "newName": "Agder",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "12",
+    "oldName": "Hordaland",
+    "oldShortName": "",
+    "newCode": "46",
+    "newName": "Vestland",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "14",
+    "oldName": "Sogn og Fjordane",
+    "oldShortName": "",
+    "newCode": "46",
+    "newName": "Vestland",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "50",
+    "oldName": "Trøndelag",
+    "oldShortName": "",
+    "newCode": "50",
+    "newName": "Trøndelag - Trööndelage",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "19",
+    "oldName": "Troms - Romsa",
+    "oldShortName": "",
+    "newCode": "54",
+    "newName": "Troms og Finnmark - Romsa ja Finnmárku - Tromssa ja Finmarkku",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "20",
+    "oldName": "Finnmark - Finnmárku",
+    "oldShortName": "",
+    "newCode": "54",
+    "newName": "Troms og Finnmark - Romsa ja Finnmárku - Tromssa ja Finmarkku",
+    "newShortName": "",
+    "changeOccurred": "2020-01-01"
+   },
+   {
+    "oldCode": "18",
+    "oldName": "Nordland ",
+    "oldShortName": "",
+    "newCode": "18",
+    "newName": "Nordland - Nordlánnda",
+    "newShortName": "",
+    "changeOccurred": "2022-01-01"
+   },
+   {
+    "oldCode": "30",
+    "oldName": "Viken",
+    "oldShortName": "",
+    "newCode": "31",
+    "newName": "Østfold",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "30",
+    "oldName": "Viken",
+    "oldShortName": "",
+    "newCode": "32",
+    "newName": "Akershus",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "30",
+    "oldName": "Viken",
+    "oldShortName": "",
+    "newCode": "33",
+    "newName": "Buskerud",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "38",
+    "oldName": "Vestfold og Telemark",
+    "oldShortName": "",
+    "newCode": "39",
+    "newName": "Vestfold",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "38",
+    "oldName": "Vestfold og Telemark",
+    "oldShortName": "",
+    "newCode": "40",
+    "newName": "Telemark",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "54",
+    "oldName": "Troms og Finnmark - Romsa ja Finnmárku - Tromssa ja Finmarkku",
+    "oldShortName": "",
+    "newCode": "55",
+    "newName": "Troms - Romsa - Tromssa",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "54",
+    "oldName": "Troms og Finnmark - Romsa ja Finnmárku - Tromssa ja Finmarkku",
+    "oldShortName": "",
+    "newCode": "56",
+    "newName": "Finnmark - Finnmárku - Finmarkku",
+    "newShortName": "",
+    "changeOccurred": "2024-01-01"
+   },
+   {
+    "oldCode": "31",
+    "oldName": "Østfold",
+    "oldShortName": "",
+    "newCode": "31",
+    "newName": "Østfold",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   },
+   {
+    "oldCode": "31",
+    "oldName": "Østfold",
+    "oldShortName": "",
+    "newCode": "32",
+    "newName": "Akershus",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   },
+   {
+    "oldCode": "32",
+    "oldName": "Akershus",
+    "oldShortName": "",
+    "newCode": "32",
+    "newName": "Akershus",
+    "newShortName": "",
+    "changeOccurred": "2026-01-01"
+   }
+  ]
+ }
+}

@@ -12,6 +12,7 @@ PWA som lager delbare, ferdig formaterte diagram (PNG) av offisiell statistikk f
 - `js/cache.js` – localStorage-cache og rate limiter.
 - `js/templates.js` – malregisteret (11 maler, 4 temaer).
 - `js/charts.js` – ECharts-option, partifarger, eksportstørrelse.
+- `js/regions.js` – regionvalg (norsk sortering) og grenseadvarsel fra KLASS (131 kommuner, 104 fylker; cache 30 dager).
 - `test/` – `node --test test/*.test.js` (ikke `node --test test/`). `scripts/verify-templates.js` kontrollerer maler mot SSB live (manuelt, sjelden).
 - `scripts/make-icons.js` – lager ikonene.
 - `manifest.webmanifest`, `icon-180.png`, `icon-512.png`, `personvern.html`, `support.html`. `sw.js` kommer senere.

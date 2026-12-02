@@ -108,8 +108,11 @@
 
     var titleWidth = size.width - 2 * margin;
     function lineCount(text, fontSize, width) {
-      var chars = String(text || '').length;
-      return Math.max(1, Math.ceil(chars * fontSize * 0.62 / width));
+      var total = 0;
+      String(text || '').split('\n').forEach(function (line) {
+        total += Math.max(1, Math.ceil(line.length * fontSize * 0.62 / width));
+      });
+      return Math.max(1, total);
     }
     var titleH = lineCount(opts.title, fs.title, titleWidth) * Math.round(fs.title * 1.3);
     var subH = opts.subtitle ? lineCount(opts.subtitle, fs.sub, titleWidth) * Math.round(fs.sub * 1.3) + 8 : 0;

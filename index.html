@@ -26,6 +26,7 @@
   .field input, .field select { width: 100%; font: inherit; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .status { font-size: 14px; color: var(--muted); margin: 0 0 8px; min-height: 21px; }
+  .warn { background: #fff6e0; color: #6b4a00; border: 1px solid #efd491; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; font-size: 14px; }
   .error { background: #fdecea; color: #8a1c14; border: 1px solid #f3b8b3; border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; }
   .chartbox { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: 100%; position: relative; }
   .chartinner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -52,6 +53,7 @@
   </div>
   <main>
     <div class="status" id="status"></div>
+    <div class="warn" id="boundary" hidden role="status"></div>
     <div class="error" id="error" hidden role="alert"></div>
     <div class="chartbox" id="chartbox"><div class="empty" id="empty">Velg et tema og en mal for å lage et diagram.</div><div class="chartinner" id="chart"></div></div>
   </main>
@@ -67,6 +69,7 @@
 <script src="js/cache.js"></script>
 <script src="js/templates.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/regions.js"></script>
 <!-- ECharts: CDN foreløpig, skal legges lokalt (oppgave 10) -->
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <script>
@@ -117,6 +120,7 @@
     meta: null,        // { tid: {codes, labels}, region: {codes, labels} } for valgt mal
     token: 0,
     chart: null,
+    changes: {},       // klassifisering -> [{code, year, kind}] fra KLASS (cachet 30 dager)
 
     init: function () {
       App.cache = S.cache.createCache({ storage: makeStorage() });
@@ -388,9 +392,10 @@
           res.parsed.dimensions.forEach(function (d) { if (d.id === 'Tid') { tid = d; } });
           var last = tid ? tid.labels[tid.labels.length - 1] : '–';
           var date = S.format.formatDate(new Date(res.savedAt));
-          App.data = { series: data, template: t, savedAt: res.savedAt, source: 'Kilde: SSB, tabell ' + t.tableId + ' · hentet ' + date };
+          App.data = { series: data, template: t, warning: null, savedAt: res.savedAt, source: 'Kilde: SSB, tabell ' + t.tableId + ' · hentet ' + date };
           $('status').textContent = 'Data fra ' + date + ' · siste periode ' + last + (res.stale ? ' (offline)' : '');
           App.draw();
+          App.checkBoundary(t, res.parsed, token);
         })
         .catch(function (err) {
           if (token !== App.token) { return; }
@@ -402,9 +407,51 @@
         });
     },
 
+    // ---- grenseendringer (KLASS) ----
+    // Regiontype avgjøres av kodelengde (4 siffer = kommune, 2 = fylke, "0" = Hele landet: ingen sjekk).
+    // Perioden hentes fra Tid-kodene i de faktisk hentede dataene (siste 4-sifrede år-prefiks).
+    checkBoundary: function (t, parsed, token) {
+      var note = $('boundary');
+      note.hidden = true; note.textContent = '';
+      var st = App.state;
+      if (t.userChoices.indexOf('region') < 0 || t.xDim === 'Region' || !st.region) { return; }
+      var kind = S.regions.regionKind(st.region);
+      if (!kind) { return; }
+      var years = [];
+      parsed.dimensions.forEach(function (d) {
+        if (d.id !== 'Tid') { return; }
+        d.codes.forEach(function (c) { var m = /^(\d{4})/.exec(c); if (m) { years.push(parseInt(m[1], 10)); } });
+      });
+      if (!years.length) { return; }
+      var from = Math.min.apply(null, years), to = Math.max.apply(null, years);
+      var region = st.region;
+      var have = App.changes[kind] ? Promise.resolve(App.changes[kind]) : S.regions.fetchChanges(kind, {
+        fetch: function (u) { return fetch(u); }, cache: App.cache, limiter: App.limiter
+      }).then(function (list) { App.changes[kind] = list; return list; });
+      have.then(function (list) {
+        if (token !== App.token || !App.data) { return; }
+        App.data.warning = S.regions.boundaryWarning(region, from, to, list);
+        if (App.data.warning) { note.textContent = App.data.warning; note.hidden = false; }
+        App.draw();
+      }).catch(function () {
+        if (token !== App.token) { return; }
+        note.textContent = 'Kunne ikke sjekke grenseendringer';
+        note.hidden = false;
+      });
+    },
+
+    // Brukerens undertittel + eventuell grenseadvarsel som egen linje (også i eksportert diagram).
+    fullSubtitle: function () {
+      var parts = [];
+      if (App.state.subtitle) { parts.push(App.state.subtitle); }
+      if (App.data && App.data.warning) { parts.push(App.data.warning); }
+      return parts.join('\n');
+    },
+
     // ---- tegning ----
     clearChart: function () {
       App.data = null;
+      $('boundary').hidden = true;
       if (App.chart) { App.chart.dispose(); App.chart = null; }
       $('chart').style.transform = '';
       $('chartbox').style.height = '';
@@ -416,7 +463,7 @@
       if (!d || !window.echarts) { return; }
       var t = d.template;
       var opt = S.charts.buildOption(d.series, {
-        aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: st.subtitle,
+        aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: App.fullSubtitle(),
         source: d.source, unit: t.unit, decimals: t.decimals, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
       });
       var size = S.charts.exportSize(st.aspect);
