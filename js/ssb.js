@@ -169,6 +169,42 @@
     };
   }
 
+  function isExpr(v) { return typeof v === 'string' && (v === '*' || /[()]/.test(v)); }
+
+  // Faste verdier for dimensjoner som verken er x- eller serie-akse: strengvalg som ikke er '*' eller uttrykk.
+  function fixedFor(t, sel) {
+    var fixed = {};
+    Object.keys(sel).forEach(function (k) {
+      if (k !== t.xDim && k !== t.seriesDim && typeof sel[k] === 'string' && !isExpr(sel[k])) { fixed[k] = sel[k]; }
+    });
+    return fixed;
+  }
+
+  // Utvalg av kategorier etter henting. Malfelt: share (andel), top (antall), excludeCodes (koder som utelates),
+  // codePattern (regex-streng: kun koder som matcher beholdes). Valgmalene til Stortings- og kommunevalg har topp 12.
+  function shapeData(t, parsed, data) {
+    var top = t.top || 0;
+    if (t.id === 'valg-storting-parti' || t.id === 'valg-kommune-parti') { top = 12; }
+    if (t.share) { data = toShare(data); }
+    if (t.xDim === 'Tid' && !top) {
+      // tidsakse: behold rekkefølgen; dropp år uten tall bare når malen ber om det (valg-deltakelse)
+      return t.dropEmpty ? orderByLast(data, { sort: false }) : data;
+    }
+    var dim = null;
+    parsed.dimensions.forEach(function (d) { if (d.id === t.xDim) { dim = d; } });
+    var exclude = t.excludeCodes || [];
+    var re = t.codePattern ? new RegExp(t.codePattern) : null;
+    // utelat kategorier uten tall i noen serie; sorter etter siste serie synkende, null sist
+    return orderByLast(data, {
+      top: top,
+      sort: true,
+      keep: function (i) {
+        var c = dim.codes[i];
+        return exclude.indexOf(c) < 0 && (!re || re.test(c));
+      }
+    });
+  }
+
   // Tid-utvalg ut fra malens Tid, tabellens koder og valgt fra/til.
   // Eksplisitt liste med flere enn to perioder beholdes (kun delområde fra..til); ellers [fra, til] eller kodeområde for '*'.
   function tidSelection(tplTid, allCodes, from, to) {
@@ -234,6 +270,8 @@
     toSeries: toSeries,
     toShare: toShare,
     orderByLast: orderByLast,
+    fixedFor: fixedFor,
+    shapeData: shapeData,
     tidSelection: tidSelection,
     fetchTable: fetchTable
   };

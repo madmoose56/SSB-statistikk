@@ -125,7 +125,15 @@
       name: opts.unit || '',
       nameTextStyle: { fontSize: fs.axis, color: '#333' }
     };
-    if (horizontal) { catAxis.inverse = true; }
+    if (horizontal) {
+      catAxis.inverse = true;
+      // enheten midt under verdiaksen, ikke i enden der den kolliderer med siste tall
+      valAxis.nameLocation = 'middle';
+      valAxis.nameGap = fs.axis * 2 + 8;
+    } else {
+      // enheten starter ved aksen, så den ikke klippes mot venstre kant
+      valAxis.nameTextStyle.align = 'left';
+    }
 
     var titleWidth = size.width - 2 * margin;
     function lineCount(text, fontSize, width) {
@@ -165,7 +173,7 @@
         data: onX ? seriesIn.map(function (se, i) { return { name: se.name, itemStyle: { color: '#777777', opacity: seriesOpacity(i) } }; }) : undefined,
         itemWidth: 28, itemHeight: 16, pageIconSize: 16
       },
-      grid: { left: margin, right: margin, top: legendTop + legendH + 32, bottom: sourceH + 72, containLabel: true },
+      grid: { left: margin, right: margin, top: legendTop + legendH + 32, bottom: sourceH + 72 + (horizontal && opts.unit ? fs.axis + 12 : 0), containLabel: true },
       tooltip: {
         trigger: horizontal ? 'item' : 'axis',
         formatter: function (params) {

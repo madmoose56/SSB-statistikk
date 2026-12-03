@@ -110,7 +110,6 @@
     }
   }
 
-  function isExpr(v) { return typeof v === 'string' && (v === '*' || /[()]/.test(v)); }
 
   var App = {
     state: { theme: 'valg', templateId: null, period: { from: null, to: null }, region: null, variant: null,
@@ -330,35 +329,10 @@
       return sel;
     },
 
-    fixedFor: function (t, sel) {
-      var fixed = {}, k;
-      for (k in sel) {
-        if (Object.prototype.hasOwnProperty.call(sel, k) && k !== t.xDim && k !== t.seriesDim &&
-            typeof sel[k] === 'string' && !isExpr(sel[k])) { fixed[k] = sel[k]; }
-      }
-      return fixed;
-    },
+    fixedFor: function (t, sel) { return S.ssb.fixedFor(t, sel); },
 
-    // Utvalg av kategorier etter henting (topp N, utelate samlekoder).
-    shape: function (t, parsed, data) {
-      var rule = { keep: function () { return true; }, top: 0 };
-      if (t.id === 'valg-storting-parti' || t.id === 'valg-kommune-parti') {
-        rule = { keep: function () { return true; }, top: 12 };
-      } else if (t.id === 'innv-landbakgrunn-top10') {
-        rule = { keep: function (c) { return c !== '000' && c !== '990'; }, top: 10 };
-      } else if (t.id === 'innv-andel-kommune') {
-        rule = { keep: function (c) { return /^\d{4}$/.test(c); }, top: 15 };
-      }
-      if (t.share) { data = S.ssb.toShare(data); }
-      if (t.xDim === 'Tid' && !rule.top) {
-        // tidsakse: behold rekkefølgen; dropp år uten tall bare når malen ber om det (valg-deltakelse)
-        return t.dropEmpty ? S.ssb.orderByLast(data, { sort: false }) : data;
-      }
-      var dim = null;
-      parsed.dimensions.forEach(function (d) { if (d.id === t.xDim) { dim = d; } });
-      // utelat kategorier uten tall i noen serie (partier som ikke stilte); sorter etter siste serie synkende, null sist
-      return S.ssb.orderByLast(data, { top: rule.top, sort: !!rule.top, keep: function (i) { return rule.keep(dim.codes[i]); } });
-    },
+    // Utvalg av kategorier etter henting (topp N, utelate samlekoder): felles logikk i ssb.js.
+    shape: function (t, parsed, data) { return S.ssb.shapeData(t, parsed, data); },
 
     render: function () {
       var t = App.template();
@@ -447,9 +421,10 @@
       var d = App.data, st = App.state;
       if (!d || !window.echarts) { return; }
       var t = d.template;
+      var disp = S.templates.displayFor(t, st.variant);
       var opt = S.charts.buildOption(d.series, {
         aspect: st.aspect, chartType: st.chartType, title: st.title, subtitle: App.fullSubtitle(),
-        source: d.source + (t.dropEmpty ? '\n' + S.charts.NO_SCALE_NOTE : ''), unit: t.unit, decimals: t.decimals, connectGaps: !!t.connectGaps, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
+        source: d.source + (t.dropEmpty ? '\n' + S.charts.NO_SCALE_NOTE : ''), unit: disp.unit, decimals: disp.decimals, connectGaps: !!t.connectGaps, partiesOnX: t.xDim === 'PolitParti' || t.xDim === 'PartiValglistebm'
       });
       var size = S.charts.exportSize(st.aspect);
       var host = $('chart');

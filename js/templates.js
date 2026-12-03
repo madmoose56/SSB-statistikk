@@ -75,8 +75,9 @@
       tableId: '13880',
       selections: { Kjonn: '0', Landbakgrunn: '*', ContentsCode: 'Innvandrere', Tid: 'top(1)' },
       xDim: 'Landbakgrunn', seriesDim: 'ContentsCode', chartType: 'hbar', unit: 'personer', decimals: 0,
+      top: 10, excludeCodes: ['000', '980', '990'],
       userChoices: ['period'],
-      notes: 'Topp 10 velges i appen etter henting; Norge (000) og Uoppgitt (990) skal utelates.'
+      notes: 'Topp 10 etter siste periode velges i appen etter henting. Utelatt: 000 Norge, 980 Statsløs og 990 Uoppgitt (tabellen har ingen verdensdel- eller totalkoder; ukjente land har verdien 0, ikke tom).'
     },
     {
       id: 'innv-andel-kommune', theme: 'innvandring',
@@ -84,8 +85,9 @@
       tableId: '09817',
       selections: { Region: '*', InnvandrKat: 'B-C', Landbakgrunn: '999', ContentsCode: 'AndelBefolkning', Tid: 'top(1)' },
       xDim: 'Region', seriesDim: 'ContentsCode', chartType: 'bar', unit: 'prosent av befolkningen', decimals: 1,
-      userChoices: ['period', 'region'],
-      notes: 'Region velges eller topp-N utledes i appen. Gjelder innvandrere og norskfødte med innvandrerforeldre.'
+      top: 15, codePattern: '^[0-9]{4}$',
+      userChoices: ['period'],
+      notes: 'Regionen er x-aksen, så det er ingen regionvelger: appen viser de 15 kommunene (4-sifrede koder; fylker, «Hele landet» og historiske regioner utelates) med høyest andel, sortert synkende. Gjelder innvandrere og norskfødte med innvandrerforeldre.'
     },
     {
       id: 'okon-kpi', theme: 'okonomi',
@@ -117,7 +119,7 @@
       userChoices: ['period', 'variant'],
       variants: [
         { id: 'prosent', label: 'Prosentvis endring', selections: { ContentsCode: 'ArslonnEndring' } },
-        { id: 'kroner', label: 'Kroner', selections: { ContentsCode: 'Arslonn' } }
+        { id: 'kroner', label: 'Kroner', selections: { ContentsCode: 'Arslonn' }, unit: 'kr', decimals: 0 }
       ],
       notes: 'Årslønn påløpt (nasjonalregnskapet), per lønnstaker.'
     }
@@ -138,5 +140,16 @@
     return out;
   }
 
-  return { TEMPLATES: TEMPLATES, getTemplate: getTemplate, byTheme: byTheme };
+  // Enhet og desimaler for valgt variant (variant kan overstyre malens), ellers malens egne.
+  function displayFor(t, variantId) {
+    var out = { unit: t.unit, decimals: t.decimals };
+    (t.variants || []).forEach(function (v) {
+      if (v.id !== variantId) { return; }
+      if (v.unit !== undefined) { out.unit = v.unit; }
+      if (v.decimals !== undefined) { out.decimals = v.decimals; }
+    });
+    return out;
+  }
+
+  return { TEMPLATES: TEMPLATES, getTemplate: getTemplate, byTheme: byTheme, displayFor: displayFor };
 });
