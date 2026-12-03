@@ -132,6 +132,11 @@
     if (!order.length) { return null; }
     var noun = kind === 'kommune' ? 'Kommunen' : 'Fylket';
     var nr = kind === 'kommune' ? 'kommunenummer' : 'fylkesnummer';
+    if (order.length === 1 && order[0] === 'nytt nummer') {
+      groups['nytt nummer'].sort(function (a, b) { return a - b; });
+      return 'Obs: ' + noun + ' fikk nytt ' + nr + ' i ' + joinYears(groups['nytt nummer']) +
+        ' – eldre tall finnes under det gamle nummeret og kan mangle.';
+    }
     var parts = order.map(function (k) { groups[k].sort(function (a, b) { return a - b; }); return k; });
     parts.sort(function (a, b) { return groups[a][0] - groups[b][0]; });
     var text = parts.map(function (k, idx) {

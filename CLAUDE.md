@@ -3,19 +3,20 @@
 Svar alltid på norsk (bokmål). Eieren, Stein Arne, skriver norsk og er ikke utvikler: forklar enkelt og gi korte steg.
 
 ## Hva appen er
-PWA som lager delbare, ferdig formaterte diagram (PNG) av offisiell statistikk fra SSB: valg, arbeid, innvandring, økonomi. Velg mal, juster periode/region/tittel, eksporter. Kilde alltid oppgitt på diagrammet (SSB, CC BY 4.0). Spec: `docs/superpowers/specs/2026-12-01-ssb-statistikk-design.md`, plan: `docs/superpowers/plans/2026-12-02-ssb-statistikk-v1.md`.
+PWA som lager delbare, ferdig formaterte diagram (PNG) av offisiell statistikk fra SSB: valg, arbeid, innvandring, økonomi. Velg mal, juster periode/region/tittel, eksporter (PNG, SVG eller kopier til utklippstavle). Kilde alltid oppgitt på diagrammet (SSB, CC BY 4.0). Spec: `docs/superpowers/specs/2026-12-01-ssb-statistikk-design.md`, plan: `docs/superpowers/plans/2026-12-02-ssb-statistikk-v1.md`.
 
 ## Filer (alt i repoets rot)
 - `index.html` – appen (HTML+CSS+JS, ES5-stil, ingen byggesteg). Versjon vises nederst («Versjon N»).
 - `js/format.js` – tall- og datoformat (norsk).
 - `js/ssb.js` – URL-bygging, JSON-stat2-parsing, `toSeries`, `fetchTable` (cache, rate limiter, norske feilmeldinger).
-- `js/cache.js` – localStorage-cache og rate limiter.
+- `js/cache.js` – localStorage-cache (alle nøkler prefikset `ssbstat:`, rydder egne oppføringer eldre enn 30 dager og ved full kvote) og rate limiter.
+- `js/export.js` – eksport av diagrammet: PNG, SVG og kopier til utklippstavle.
 - `js/templates.js` – malregisteret (11 maler, 4 temaer).
 - `js/charts.js` – ECharts-option, partifarger, eksportstørrelse.
 - `js/regions.js` – regionvalg (norsk sortering) og grenseadvarsel fra KLASS (131 kommuner, 104 fylker; cache 30 dager).
 - `test/` – `node --test test/*.test.js` (ikke `node --test test/`). `scripts/verify-templates.js` kontrollerer maler mot SSB live (manuelt, sjelden).
 - `scripts/make-icons.js` – lager ikonene.
-- `sw.js` – service worker (`CACHE = "ssbstat-vN"`): appfiler lagres ved første besøk (cache først, navigasjon nettverk først). Rører ikke data.ssb.no.
+- `sw.js` – service worker (`CACHE = "ssbstat-vN"`): appfiler lagres ved første besøk (cache først, navigasjon nettverk først). Fyller cachen på igjen selv om en søsterapp har slettet den. Rører ikke data.ssb.no.
 - `lib/echarts.min.js` – ECharts lokalt (`lib/ECHARTS-VERSION.txt`).
 - `manifest.webmanifest`, `icon-180.png`, `icon-512.png`, `personvern.html`, `support.html`.
 
@@ -34,3 +35,4 @@ PWA som lager delbare, ferdig formaterte diagram (PNG) av offisiell statistikk f
 
 ## Logg
 - v1: første utgave (alle 11 maler, eksport, offline).
+- v2: sluttgjennomgang. Kontekstlinje (region · periode · variant) i eksportert diagram; sw.js leger seg selv når søsterapper sletter cachen; localStorage-nøkler med prefiks `ssbstat:` og opprydding; eksport låst til grensesjekken er ferdig; topp 12 oppgis for valgmalene; metadata-race rettet; riktig tekst for nytt kommunenummer; «(lagret kopi)» i statuslinjen; .gitignore.

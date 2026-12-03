@@ -114,7 +114,7 @@
       type: 'category', data: categories,
       axisLabel: { fontSize: fs.axis, color: '#333' }
     };
-    if (isLine) { catAxis.axisLabel.hideOverlap = true; }
+    if (isLine) { catAxis.axisLabel.hideOverlap = true; catAxis.axisLabel.showMaxLabel = true; }
     else {
       catAxis.axisLabel.interval = 0;
       if (!horizontal && categories.length > 8) { catAxis.axisLabel.rotate = 30; }

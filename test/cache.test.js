@@ -203,3 +203,117 @@ test('fetchTable: json()/parse-feil med utløpt cache gir stale', async function
     assert.strictEqual(r.stale, true, cases[i].name);
   }
 });
+
+// ---- prefiks, opprydding og kvote ----
+function fullStorage(opts) {
+  // lagring med nøkkelopplisting og valgfri kvote (maks antall nøkler)
+  var data = {};
+  var s = {
+    data: data,
+    getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+    setItem: function (k, v) {
+      if (opts && opts.max && !Object.prototype.hasOwnProperty.call(data, k) && Object.keys(data).length >= opts.max) {
+        var e = new Error('full'); e.name = 'QuotaExceededError'; throw e;
+      }
+      data[k] = String(v);
+    },
+    removeItem: function (k) { delete data[k]; },
+    key: function (i) { var ks = Object.keys(data); return i < ks.length ? ks[i] : null; }
+  };
+  Object.defineProperty(s, 'length', { get: function () { return Object.keys(data).length; } });
+  return s;
+}
+var DAY = 24 * 3600 * 1000;
+
+test('cache: alle nøkler får prefikset ssbstat:, kallestedene bruker rå nøkler', function () {
+  var st = fullStorage();
+  var c = cacheMod.createCache({ storage: st, now: fakeClock(7).now });
+  c.set('https://data.ssb.no/x', 1);
+  assert.deepStrictEqual(Object.keys(st.data), ['ssbstat:https://data.ssb.no/x']);
+  assert.strictEqual(c.get('https://data.ssb.no/x').value, 1);
+  assert.strictEqual(cacheMod.PREFIX, 'ssbstat:');
+});
+
+test('prune: sletter egne oppføringer eldre enn 30 dager, aldri andre nøkler', function () {
+  var clock = fakeClock(100 * DAY);
+  var st = fullStorage();
+  var c = cacheMod.createCache({ storage: st, now: clock.now });
+  st.setItem('ssbstat:gammel', JSON.stringify({ savedAt: 100 * DAY - 31 * DAY, value: 1 }));
+  st.setItem('ssbstat:ny', JSON.stringify({ savedAt: 100 * DAY - 5 * DAY, value: 1 }));
+  st.setItem('ssbstat:ødelagt', '{ikke json');
+  st.setItem('annen-app', 'x');
+  st.setItem('theme', 'dark');
+  c.prune();
+  assert.deepStrictEqual(Object.keys(st.data).sort(), ['annen-app', 'ssbstat:ny', 'theme']);
+});
+
+test('prune: fjerner gamle uprefiksede SSB-data-URL-er og klass:changes:, men ikke andre nøkler', function () {
+  var st = fullStorage();
+  var c = cacheMod.createCache({ storage: st, now: fakeClock(5 * DAY).now });
+  st.setItem('https://data.ssb.no/api/pxwebapi/v2/tables/1/data?x=1', '{}');
+  st.setItem('klass:changes:131:2005-01-01:2099-12-31', '[]');
+  st.setItem('https://annen.no/api', '{}');
+  st.setItem('ruteinfo:state', '{}');
+  c.prune();
+  assert.deepStrictEqual(Object.keys(st.data).sort(), ['https://annen.no/api', 'ruteinfo:state']);
+});
+
+test('prune: tåler lagring uten key/length/removeItem', function () {
+  var c = cacheMod.createCache({ storage: fakeStorage(), now: fakeClock().now });
+  assert.doesNotThrow(function () { c.prune(); });
+});
+
+test('set ved full kvote: gamle egne oppføringer ryddes først, andre nøkler beholdes', function () {
+  var clock = fakeClock(100 * DAY);
+  var st = fullStorage({ max: 3 });
+  var c = cacheMod.createCache({ storage: st, now: clock.now });
+  st.setItem('annen-app', 'x');
+  st.setItem('ssbstat:gammel', JSON.stringify({ savedAt: 1, value: 1 }));
+  st.setItem('ssbstat:nyere', JSON.stringify({ savedAt: 99 * DAY, value: 1 }));
+  c.set('ny', 2);
+  assert.ok(st.data['ssbstat:ny']);
+  assert.ok(st.data['annen-app']);
+  assert.ok(st.data['ssbstat:nyere']);
+  assert.ok(!st.data['ssbstat:gammel']);
+});
+
+test('set ved full kvote: er alt ferskt, slettes de eldste egne én og én', function () {
+  var clock = fakeClock(100 * DAY);
+  var st = fullStorage({ max: 3 });
+  var c = cacheMod.createCache({ storage: st, now: clock.now });
+  st.setItem('annen-app', 'x');
+  st.setItem('ssbstat:a', JSON.stringify({ savedAt: 99 * DAY, value: 1 }));
+  st.setItem('ssbstat:b', JSON.stringify({ savedAt: 98 * DAY, value: 1 }));
+  c.set('ny', 2);
+  assert.ok(st.data['ssbstat:ny']);
+  assert.ok(!st.data['ssbstat:b'], 'eldste slettet');
+  assert.ok(st.data['ssbstat:a']);
+  assert.ok(st.data['annen-app']);
+});
+
+test('set: er kvoten full av andres data, svelges feilen og ingenting annet slettes', function () {
+  var st = fullStorage({ max: 2 });
+  var c = cacheMod.createCache({ storage: st, now: fakeClock().now });
+  st.setItem('a', '1'); st.setItem('b', '2');
+  assert.doesNotThrow(function () { c.set('ny', 1); });
+  assert.deepStrictEqual(Object.keys(st.data).sort(), ['a', 'b']);
+});
+
+test('fetchTable: stale markerer offline bare ved nettfeil, ikke ved HTTP-feil', async function () {
+  var mode = 'ok';
+  var t = setup(function () {
+    if (mode === 'ok') { return Promise.resolve(okResponse(JSON_FIXTURE)); }
+    return mode === 'net' ? Promise.reject(new TypeError('nett')) : Promise.resolve(statusResponse(503));
+  });
+  await ssb.fetchTable('http://u/1', t.deps);
+  t.clock.advance(120000);
+  mode = 'net';
+  var r1 = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r1.offline, true);
+  assert.strictEqual(ssb.staleLabel(r1), ' (lagret kopi, offline)');
+  mode = 'http';
+  var r2 = await ssb.fetchTable('http://u/1', t.deps);
+  assert.strictEqual(r2.offline, false);
+  assert.strictEqual(ssb.staleLabel(r2), ' (lagret kopi)');
+  assert.strictEqual(ssb.staleLabel({ stale: false }), '');
+});

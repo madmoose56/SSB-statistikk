@@ -300,3 +300,25 @@ test('innv-andel-kommune: standard undertittel oppgir utvalgsregelen og settes v
   assert.ok(html.indexOf('S.format.formatPeriod(tid.codes[tid.codes.length - 1])') > 0);
   assert.ok(html.indexOf('opts.push([c, S.format.formatPeriod(c)])') > 0);
 });
+
+test('valgmalene har top: 12 i malen og oppgir det i standard undertittel', function () {
+  var s = templates.getTemplate('valg-storting-parti'), k = templates.getTemplate('valg-kommune-parti');
+  assert.strictEqual(s.top, 12);
+  assert.strictEqual(k.top, 12);
+  assert.strictEqual(templates.initialSubtitle(s), 'De 12 største partiene');
+  assert.strictEqual(templates.initialSubtitle(k), 'De 12 største listene');
+  // kommunemalen beholder 12 etter shapeData også uten hardkoding på mal-id
+  var r = run('valg-kommune-parti', 'valg-kommune-parti');
+  assert.ok(r.shaped.categories.length <= 12);
+});
+
+test('index.html: kontekstlinje, eksportlås, egen metadata-teller og lagret-kopi-tekst', function () {
+  var html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.indexOf('S.format.contextLine(') > 0);
+  assert.ok(html.indexOf('App.data.context') > 0);
+  assert.ok(html.indexOf('!App.data.checked') > 0, 'eksport er låst til grensesjekken er ferdig');
+  assert.ok(html.indexOf('Grenseendringer ikke kontrollert') > 0);
+  assert.ok(html.indexOf('mt !== App.metaToken') > 0);
+  assert.ok(html.indexOf('S.ssb.staleLabel(res)') > 0);
+  assert.ok(html.indexOf('(offline)') < 0);
+});

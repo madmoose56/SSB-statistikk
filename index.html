@@ -71,7 +71,7 @@
 <footer>
   Kilde: Statistisk sentralbyrå (SSB), CC BY 4.0 ·
   <a href="personvern.html">Personvern</a> · <a href="support.html">Støtte</a><br>
-  Versjon 1
+  Versjon 2
 </footer>
 
 <script src="js/format.js"></script>
@@ -115,7 +115,10 @@
       var mem = {};
       return {
         getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
-        setItem: function (k, v) { mem[k] = v; }
+        setItem: function (k, v) { mem[k] = String(v); },
+        removeItem: function (k) { delete mem[k]; },
+        key: function (i) { var ks = Object.keys(mem); return i < ks.length ? ks[i] : null; },
+        get length() { return Object.keys(mem).length; }
       };
     }
   }
@@ -128,6 +131,7 @@
     data: null,        // { series, info, template }
     meta: null,        // { tid: {codes, labels}, region: {codes, labels} } for valgt mal
     token: 0,
+    metaToken: 0,      // egen teller for metadata, så render() ikke kaster bort metadata for gjeldende mal
     chart: null,
     lastOption: null,
     changes: {},       // klassifisering -> [{code, year, kind}] fra KLASS (cachet 30 dager)
@@ -137,6 +141,7 @@
       $('btnSvg').onclick = function () { App.doExport('svg'); };
       $('btnCopy').onclick = function () { App.doExport('copy'); };
       App.cache = S.cache.createCache({ storage: makeStorage() });
+      App.cache.prune(); // rydder bare egne ssbstat:-oppføringer eldre enn 30 dager
       App.limiter = S.cache.createLimiter({ max: 30, windowMs: 60000 });
       window.addEventListener('resize', App.fit);
       App.selectTheme('valg');
@@ -181,9 +186,9 @@
       $('status').textContent = '';
       App.selectTheme(t.theme);
       App.buildSettings();
-      var token = ++App.token;
+      var mt = ++App.metaToken;
       App.loadMeta(t).then(function (meta) {
-        if (token !== App.token) { return; }
+        if (mt !== App.metaToken) { return; }
         App.meta = meta;
         App.initPeriod(t);
         App.buildSettings();
@@ -366,8 +371,23 @@
           res.parsed.dimensions.forEach(function (d) { if (d.id === 'Tid') { tid = d; } });
           var last = tid ? S.format.formatPeriod(tid.codes[tid.codes.length - 1]) : '–';
           var date = S.format.formatDate(new Date(res.savedAt));
-          App.data = { series: data, template: t, warning: null, savedAt: res.savedAt, source: 'Kilde: SSB, tabell ' + t.tableId + ' · hentet ' + date };
-          $('status').textContent = 'Data fra ' + date + ' · siste periode ' + last + (res.stale ? ' (offline)' : '');
+          var tidCodes = [], regionLabel = '', variantLabel = '', variantId = App.state.variant;
+          res.parsed.dimensions.forEach(function (d) {
+            if (d.id === 'Tid') { tidCodes = d.codes; }
+            if (d.id === 'Region' && sel.Region !== undefined) {
+              var ri = d.codes.indexOf(sel.Region);
+              if (ri >= 0) { regionLabel = d.labels[ri]; }
+            }
+          });
+          if (!regionLabel && App.meta && App.meta.Region && sel.Region !== undefined) {
+            var mi = App.meta.Region.codes.indexOf(sel.Region);
+            if (mi >= 0) { regionLabel = App.meta.Region.labels[mi]; }
+          }
+          (t.variants || []).forEach(function (v) { if (v.id === variantId) { variantLabel = v.label; } });
+          var context = S.format.contextLine(t, { regionLabel: regionLabel, tidCodes: tidCodes, variantLabel: variantLabel });
+          App.data = { series: data, template: t, warning: null, unchecked: false, checked: false, context: context,
+                       savedAt: res.savedAt, source: 'Kilde: SSB, tabell ' + t.tableId + ' · hentet ' + date };
+          $('status').textContent = 'Data fra ' + date + ' · siste periode ' + last + S.ssb.staleLabel(res);
           App.draw();
           App.checkBoundary(t, res.parsed, token);
         })
@@ -388,15 +408,20 @@
       var note = $('boundary');
       note.hidden = true; note.textContent = '';
       var st = App.state;
-      if (t.userChoices.indexOf('region') < 0 || t.xDim === 'Region' || !st.region) { return; }
+      function ferdig() {
+        if (token !== App.token || !App.data) { return; }
+        App.data.checked = true;
+        App.setBusy();
+      }
+      if (t.userChoices.indexOf('region') < 0 || t.xDim === 'Region' || !st.region) { ferdig(); return; }
       var kind = S.regions.regionKind(st.region);
-      if (!kind) { return; }
+      if (!kind) { ferdig(); return; }
       var years = [];
       parsed.dimensions.forEach(function (d) {
         if (d.id !== 'Tid') { return; }
         d.codes.forEach(function (c) { var m = /^(\d{4})/.exec(c); if (m) { years.push(parseInt(m[1], 10)); } });
       });
-      if (!years.length) { return; }
+      if (!years.length) { ferdig(); return; }
       var from = Math.min.apply(null, years), to = Math.max.apply(null, years);
       var region = st.region;
       var have = App.changes[kind] ? Promise.resolve(App.changes[kind]) : S.regions.fetchChanges(kind, {
@@ -406,30 +431,37 @@
         if (token !== App.token || !App.data) { return; }
         App.data.warning = S.regions.boundaryWarning(region, from, to, list);
         if (App.data.warning) { note.textContent = App.data.warning; note.hidden = false; }
+        App.data.checked = true;
         App.draw();
       }).catch(function () {
-        if (token !== App.token) { return; }
+        if (token !== App.token || !App.data) { return; }
         note.textContent = 'Kunne ikke sjekke grenseendringer';
         note.hidden = false;
+        App.data.unchecked = true;
+        App.data.checked = true;
+        App.draw();
       });
     },
 
-    // Brukerens undertittel + eventuell grenseadvarsel som egen linje (også i eksportert diagram).
+    // Brukerens undertittel + kontekstlinje (region · periode · variant) + eventuell grenseadvarsel
+    // som egne linjer (også i eksportert diagram).
     fullSubtitle: function () {
       var parts = [];
       if (App.state.subtitle) { parts.push(App.state.subtitle); }
+      if (App.data && App.data.context) { parts.push(App.data.context); }
       if (App.data && App.data.warning) { parts.push(App.data.warning); }
+      if (App.data && App.data.unchecked) { parts.push('Grenseendringer ikke kontrollert'); }
       return parts.join('\n');
     },
 
     // ---- eksport ----
     setBusy: function () {
-      var off = !App.data || !App.chart;
+      var off = !App.data || !App.chart || !App.data.checked; // ikke eksport før grensesjekken er ferdig
       ['btnPng', 'btnSvg', 'btnCopy'].forEach(function (id) { $(id).disabled = off; });
     },
     exportMsg: function (text) { $('exportMsg').textContent = text; },
     doExport: function (kind) {
-      if (!App.data || !App.chart) { return; }
+      if (!App.data || !App.chart || !App.data.checked) { return; }
       var X = S.exporter, st = App.state, t = App.data.template, now = new Date();
       App.exportMsg('');
       try {
@@ -457,6 +489,7 @@
     // ---- tegning ----
     clearChart: function () {
       App.data = null;
+      App.exportMsg('');
       $('boundary').hidden = true;
       if (App.chart) { App.chart.dispose(); App.chart = null; }
       $('chart').style.transform = '';

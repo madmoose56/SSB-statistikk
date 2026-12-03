@@ -31,8 +31,8 @@ test('ECharts-script er med', function () {
   assert.ok(fs.existsSync(path.join(root, 'lib/echarts.min.js')));
 });
 
-test('Versjon 1 vises', function () {
-  assert.ok(html.indexOf('Versjon 1') >= 0);
+test('Versjon 2 vises', function () {
+  assert.ok(html.indexOf('Versjon 2') >= 0);
 });
 
 test('manifest er gyldig', function () {

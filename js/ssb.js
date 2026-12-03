@@ -181,10 +181,9 @@
   }
 
   // Utvalg av kategorier etter henting. Malfelt: share (andel), top (antall), excludeCodes (koder som utelates),
-  // codePattern (regex-streng: kun koder som matcher beholdes). Valgmalene til Stortings- og kommunevalg har topp 12.
+  // codePattern (regex-streng: kun koder som matcher beholdes). Valgmalene (Storting og kommunestyre) har top: 12 i malen.
   function shapeData(t, parsed, data) {
     var top = t.top || 0;
-    if (t.id === 'valg-storting-parti' || t.id === 'valg-kommune-parti') { top = 12; }
     if (t.share) { data = toShare(data); }
     // Alle kategoriakser som ikke er tid sorteres (synkende etter siste serie); tidsaksen beholder rekkefølgen.
     if (t.xDim === 'Tid' && !top) {
@@ -244,7 +243,7 @@
 
     function fail(err) {
       if (hit) {
-        return { parsed: hit.value, savedAt: hit.savedAt, fromCache: true, stale: true };
+        return { parsed: hit.value, savedAt: hit.savedAt, fromCache: true, stale: true, offline: !!(err && err.offline) };
       }
       if (!err || !err.userMessage) { throw userError('Noe gikk galt hos SSB, prøv igjen senere'); }
       throw err;
@@ -260,11 +259,20 @@
         return { parsed: parsed, savedAt: now(), fromCache: false, stale: false };
       });
     }, function () {
-      throw userError('Ingen nettforbindelse');
+      var ne = userError('Ingen nettforbindelse');
+      ne.offline = true;
+      throw ne;
     }).catch(fail);
   }
 
+  // Tekst bak statuslinjen når dataene er en utløpt, lagret kopi (nettfeil eller feil hos SSB).
+  function staleLabel(res) {
+    if (!res || !res.stale) { return ''; }
+    return res.offline ? ' (lagret kopi, offline)' : ' (lagret kopi)';
+  }
+
   return {
+    staleLabel: staleLabel,
     buildDataUrl: buildDataUrl,
     buildMetadataUrl: buildMetadataUrl,
     parseJsonStat: parseJsonStat,

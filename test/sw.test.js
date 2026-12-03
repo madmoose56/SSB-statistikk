@@ -63,6 +63,7 @@ var BASE = 'https://x.test/SSB-statistikk/';
 function harness(seed) {
   var store = seed || {};
   var handlers = {};
+  var waits = [];
   var net = { online: true, status: 200, calls: [] };
   function mk(url, status) { return { url: url, status: status || 200, ok: (status || 200) < 400, clone: function () { return this; } }; }
   function key(r) { return (typeof r === 'string' ? new URL(r, BASE).href : r.url).split('?')[0]; }
@@ -97,23 +98,30 @@ function harness(seed) {
   }
   function fetchEv(url, mode) {
     var out = {};
-    handlers.fetch({ request: { method: 'GET', url: url, mode: mode || 'no-cors' }, respondWith: function (p) { out.p = p; } });
+    handlers.fetch({ request: { method: 'GET', url: url, mode: mode || 'no-cors' },
+      respondWith: function (p) { out.p = p; },
+      waitUntil: function (p) { waits.push(p); } });
     return out.p;
   }
-  return { store: store, net: net, life: life, fetchEv: fetchEv };
+  // venter på alt e.waitUntil() i fetch-hendelser (bakgrunnsfylling av cachen)
+  function settle() {
+    var l = waits.splice(0);
+    return Promise.all(l).then(function () { return new Promise(function (r) { setTimeout(r, 10); }); });
+  }
+  return { store: store, net: net, life: life, fetchEv: fetchEv, settle: settle };
 }
 
 test('install: precacher alle filer i appens cache', function () {
   var h = harness();
   return h.life('install').then(function () {
-    assert.strictEqual(Object.keys(h.store['ssbstat-v1']).length, precache().length);
+    assert.strictEqual(Object.keys(h.store['ssbstat-v2']).length, precache().length);
   });
 });
 
 test('activate: sletter bare gamle ssbstat-cacher, ikke andre apper', function () {
-  var h = harness({ 'otherapp-v3': { a: 1 }, 'ssbstat-v0': {}, 'ssbstat-v1': {} });
+  var h = harness({ 'otherapp-v3': { a: 1 }, 'ssbstat-v0': {}, 'ssbstat-v2': {} });
   return h.life('activate').then(function () {
-    assert.deepStrictEqual(Object.keys(h.store).sort(), ['otherapp-v3', 'ssbstat-v1']);
+    assert.deepStrictEqual(Object.keys(h.store).sort(), ['otherapp-v3', 'ssbstat-v2']);
   });
 });
 
@@ -146,13 +154,13 @@ test('fetch: navigasjon nettverk-først med cache-fallback offline', function ()
 test('fetch: feilsvar (404/500) lagres ikke over god kopi', function () {
   var h = harness();
   return h.life('install').then(function () {
-    var god = h.store['ssbstat-v1'][BASE + 'index.html'];
+    var god = h.store['ssbstat-v2'][BASE + 'index.html'];
     h.net.status = 500;
     return h.fetchEv(BASE + 'index.html', 'navigate').then(function (r) {
       assert.strictEqual(r.status, 500);
       return new Promise(function (res) { setTimeout(res, 10); });
     }).then(function () {
-      assert.strictEqual(h.store['ssbstat-v1'][BASE + 'index.html'], god);
+      assert.strictEqual(h.store['ssbstat-v2'][BASE + 'index.html'], god);
     });
   });
 });
@@ -162,5 +170,90 @@ test('fetch: vellykket navigasjon oppdaterer cachen', function () {
   return h.life('install').then(function () {
     return h.fetchEv(BASE + 'index.html', 'navigate');
   }).then(function () { return new Promise(function (res) { setTimeout(res, 10); }); })
-    .then(function () { assert.strictEqual(h.store['ssbstat-v1'][BASE + 'index.html'].status, 200); });
+    .then(function () { assert.strictEqual(h.store['ssbstat-v2'][BASE + 'index.html'].status, 200); });
+});
+
+// ---- selvhelbredelse når en søsterapp har slettet cachen vår ----
+function wipe(h) { delete h.store['ssbstat-v2']; }
+
+test('wiped cache: online navigasjon bygger precache opp igjen', function () {
+  var h = harness();
+  return h.life('install').then(function () {
+    wipe(h);
+    assert.strictEqual(h.store['ssbstat-v2'], undefined);
+    return h.fetchEv(BASE, 'navigate');
+  }).then(function () { return h.settle(); }).then(function () {
+    var c = h.store['ssbstat-v2'];
+    assert.ok(c, 'cache gjenopprettet');
+    precache().forEach(function (f) {
+      var u = new URL(f, BASE).href;
+      assert.ok(c[u], 'mangler ' + f);
+    });
+  });
+});
+
+test('ufullstendig cache: navigasjon fyller bare på det som mangler', function () {
+  var h = harness();
+  return h.life('install').then(function () {
+    delete h.store['ssbstat-v2'][BASE + 'js/ssb.js'];
+    var god = h.store['ssbstat-v2'][BASE + 'js/cache.js'];
+    return h.fetchEv(BASE, 'navigate').then(function () { return h.settle(); }).then(function () {
+      assert.ok(h.store['ssbstat-v2'][BASE + 'js/ssb.js']);
+      assert.strictEqual(h.store['ssbstat-v2'][BASE + 'js/cache.js'], god);
+    });
+  });
+});
+
+test('wiped cache: offline navigasjon prøver ikke å fylle (og kaster ikke)', function () {
+  var h = harness();
+  return h.life('install').then(function () {
+    wipe(h);
+    h.net.online = false;
+    return h.fetchEv(BASE, 'navigate');
+  }).then(function () { return h.settle(); }).then(function () {
+    assert.ok(!h.store['ssbstat-v2'] || Object.keys(h.store['ssbstat-v2']).length === 0);
+  });
+});
+
+test('miss for appfil: hentes og lagres i egen cache', function () {
+  var h = harness();
+  return h.life('install').then(function () {
+    delete h.store['ssbstat-v2'][BASE + 'js/ssb.js'];
+    return h.fetchEv(BASE + 'js/ssb.js');
+  }).then(function (r) {
+    assert.strictEqual(r.status, 200);
+    return h.settle();
+  }).then(function () {
+    assert.strictEqual(h.store['ssbstat-v2'][BASE + 'js/ssb.js'].status, 200);
+    assert.strictEqual(h.net.calls.length, 1);
+  });
+});
+
+test('miss for appfil: feilsvar (404) lagres ikke', function () {
+  var h = harness();
+  return h.life('install').then(function () {
+    delete h.store['ssbstat-v2'][BASE + 'js/ssb.js'];
+    h.net.status = 404;
+    return h.fetchEv(BASE + 'js/ssb.js');
+  }).then(function (r) {
+    assert.strictEqual(r.status, 404);
+    return h.settle();
+  }).then(function () {
+    assert.strictEqual(h.store['ssbstat-v2'][BASE + 'js/ssb.js'], undefined);
+  });
+});
+
+test('data.ssb.no berøres fortsatt ikke (ingen cache åpnet, ingen respondWith)', function () {
+  var h = harness();
+  var before = Object.keys(h.store).length;
+  assert.strictEqual(h.fetchEv('https://data.ssb.no/api/pxwebapi/v2/tables/1/data'), undefined);
+  assert.strictEqual(Object.keys(h.store).length, before);
+  assert.strictEqual(h.net.calls.length, 0);
+});
+
+test('søsterapps cacher røres aldri ved helbredelse', function () {
+  var h = harness({ 'ruteinfo-v9': { a: 1 } });
+  return h.fetchEv(BASE, 'navigate'), h.settle().then(function () {
+    assert.deepStrictEqual(h.store['ruteinfo-v9'], { a: 1 });
+  });
 });

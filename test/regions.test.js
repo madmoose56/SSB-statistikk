@@ -23,6 +23,16 @@ test('parseChanges: rene navneendringer ignoreres', function () {
   assert.ok(!codes(kommuneChanges, '5001').some(function (c) { return c.year === 2023; }));
 });
 
+test('boundaryWarning: rent nytt nummer sier at gamle tall ligger under det gamle nummeret', function () {
+  var ch = [{ code: '3101', year: 2024, kind: 'nytt nummer' }];
+  assert.strictEqual(regions.boundaryWarning('3101', 2019, 2025, ch),
+    'Obs: Kommunen fikk nytt kommunenummer i 2024 – eldre tall finnes under det gamle nummeret og kan mangle.');
+  var fy = [{ code: '30', year: 2020, kind: 'nytt nummer' }];
+  assert.ok(/^Obs: Fylket fikk nytt fylkesnummer i 2020 /.test(regions.boundaryWarning('30', 2019, 2021, fy)));
+  var mix = [{ code: '3101', year: 2020, kind: 'sammenslått' }, { code: '3101', year: 2024, kind: 'nytt nummer' }];
+  assert.ok(/ikke direkte sammenlignbare/.test(regions.boundaryWarning('3101', 2019, 2025, mix)));
+});
+
 test('parseChanges: deling og nytt nummer', function () {
   assert.deepStrictEqual(codes(kommuneChanges, '1507'), [
     { code: '1507', year: 2020, kind: 'sammenslått' }, { code: '1507', year: 2024, kind: 'delt' }]);

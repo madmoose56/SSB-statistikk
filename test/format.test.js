@@ -40,3 +40,40 @@ test('formatTimeAxis: kun kategoriene endres, serier og tall urørt', function (
   assert.deepStrictEqual(out.series, data.series);
   assert.deepStrictEqual(data.categories, ['2026M09', '2026M10']);
 });
+
+// ---- kontekstlinje (region · periode · variant) ----
+var tpl = require('../js/templates.js');
+
+test('contextLine: region når malen har regionvalg', function () {
+  var t = tpl.getTemplate('valg-kommune-parti');
+  // Tid er serie (to valgår): ingen enkeltperiode, bare region
+  assert.strictEqual(format.contextLine(t, { regionLabel: 'Oslo', tidCodes: ['2019', '2023'] }), 'Oslo');
+  assert.strictEqual(format.contextLine(t, { tidCodes: ['2019', '2023'] }), '');
+});
+
+test('contextLine: enkeltperiode formateres, og region kommer først', function () {
+  var t = tpl.getTemplate('arbeid-sysselsatte-naring');
+  assert.strictEqual(format.contextLine(t, { regionLabel: 'Hele landet', tidCodes: ['2025'] }), 'Hele landet · 2025');
+  var k = tpl.getTemplate('innv-landbakgrunn-top10');
+  assert.strictEqual(format.contextLine(k, { tidCodes: ['2025'] }), '2025');
+  // region som x-akse (innv-andel-kommune) tas ikke med
+  var a = tpl.getTemplate('innv-andel-kommune');
+  assert.strictEqual(format.contextLine(a, { regionLabel: 'Hele landet', tidCodes: ['2025'] }), '2025');
+});
+
+test('contextLine: variant (og måned) når malen har varianter', function () {
+  var t = tpl.getTemplate('arbeid-ledighet');
+  assert.strictEqual(format.contextLine(t, { tidCodes: ['2026M01', '2026M02'], variantLabel: 'Sesongjustert' }), 'Sesongjustert');
+  assert.strictEqual(format.contextLine(t, { variantLabel: 'Ujustert' }), 'Ujustert');
+});
+
+test('contextLine: tom når malen ikke har noe å oppgi', function () {
+  var t = tpl.getTemplate('okon-bnp');
+  assert.strictEqual(format.contextLine(t, { tidCodes: ['2024'], regionLabel: 'X' }), '');
+  assert.strictEqual(format.contextLine(tpl.getTemplate('valg-deltakelse'), {}), '');
+});
+
+test('contextLine: månedskode som enkeltperiode får norsk navn', function () {
+  var t = { selections: { Region: '0' }, xDim: 'NACE', seriesDim: 'ContentsCode' };
+  assert.strictEqual(format.contextLine(t, { regionLabel: 'Oslo', tidCodes: ['2026M10'] }), 'Oslo · okt. 2026');
+});

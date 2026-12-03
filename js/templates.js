@@ -15,7 +15,9 @@
       title: 'Stortingsvalg: oppslutning per parti',
       tableId: '08092',
       selections: { Region: '0', PolitParti: '*', ContentsCode: 'GodkjenteProsent', Tid: ['2021', '2025'] },
+      defaultSubtitle: 'De 12 største partiene',
       xDim: 'PolitParti', seriesDim: 'Tid', chartType: 'hbar', unit: 'prosent', decimals: 1,
+      top: 12,
       userChoices: ['period', 'region'],
       notes: 'Region: 0 = hele landet, ellers fylke (kode fra tabellen). Tid: valgår, siste to som standard.'
     },
@@ -24,8 +26,9 @@
       title: 'Kommunestyrevalg: oppslutning i kommunen',
       tableId: '10804',
       selections: { Region: '0301', StemmeTidspktNyn: '0', PartiValglistebm: '*', ContentsCode: 'Royster', Tid: ['2019', '2023'] },
+      defaultSubtitle: 'De 12 største listene',
       xDim: 'PartiValglistebm', seriesDim: 'Tid', chartType: 'hbar', unit: 'prosent', decimals: 1,
-      share: true,
+      top: 12, share: true,
       userChoices: ['period', 'region'],
       notes: 'Siste valg er 2023 (tabellen oppdateres etter valget i 2027). RoysterP gir alltid 100 for «Stemmer i alt», så malen henter antall stemmer og appen regner andel (share).'
     },

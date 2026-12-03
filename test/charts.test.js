@@ -170,4 +170,5 @@ test('stolpediagram viser alle kategorietiketter (interval 0)', function () {
   assert.strictEqual(b.xAxis.axisLabel.interval, 0);
   var l = charts.buildOption(mk(1), o({ chartType: 'line' }));
   assert.strictEqual(l.xAxis.axisLabel.hideOverlap, true);
+  assert.strictEqual(l.xAxis.axisLabel.showMaxLabel, true, 'siste periode skjules ikke');
 });

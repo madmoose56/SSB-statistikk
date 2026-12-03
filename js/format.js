@@ -45,5 +45,22 @@
     };
   }
 
-  return { formatNumber: formatNumber, formatDate: formatDate, formatPeriod: formatPeriod, formatTimeAxis: formatTimeAxis };
+  // Ikke-redigerbar kontekstlinje for diagrammet: region · periode · variant.
+  // Region tas med når malen har regionvalg (ikke når regionene er x-aksen), perioden når
+  // tidsdimensjonen ikke er på en akse og dataene har akkurat én periode, variant når malen har varianter.
+  // ctx: { regionLabel, tidCodes (Tid-kodene i hentede data), variantLabel }.
+  function contextLine(t, ctx) {
+    var parts = [];
+    ctx = ctx || {};
+    if (t && t.selections && 'Region' in t.selections && t.xDim !== 'Region' && ctx.regionLabel) {
+      parts.push(String(ctx.regionLabel));
+    }
+    if (t && t.xDim !== 'Tid' && t.seriesDim !== 'Tid' && ctx.tidCodes && ctx.tidCodes.length === 1) {
+      parts.push(formatPeriod(ctx.tidCodes[0]));
+    }
+    if (t && t.variants && t.variants.length && ctx.variantLabel) { parts.push(String(ctx.variantLabel)); }
+    return parts.join(' · ');
+  }
+
+  return { formatNumber: formatNumber, formatDate: formatDate, formatPeriod: formatPeriod, formatTimeAxis: formatTimeAxis, contextLine: contextLine };
 });
