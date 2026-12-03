@@ -27,6 +27,7 @@ PWA som lager delbare, ferdig formaterte diagram (PNG) av offisiell statistikk f
 ## Arbeidsregler (fra eieren)
 - Skriv norsk bokmål, kort og enkelt. Si tydelig hva som er testet lokalt og hva som ikke er det.
 - **Bump «Versjon N» i index.html og `CACHE` i sw.js sammen ved utgivelse** (testen sjekker at tallene stemmer), og legg en linje i «Logg».
+- Etter utgivelse trengs to innlastinger (reload) for å se ny versjon: første laster fra gammel cache mens ny hentes. Service workeren rører bare cacher som heter `ssbstat-*` (andre Pages-apper deler opphav).
 - Nye filer som appen trenger offline (js, bilder, sider) må legges i `PRECACHE` i sw.js; testen `test/sw.test.js` varsler om noe mangler.
 - Ikke hamre SSBs API under testing.
 - Du kan ikke opprette GitHub-repo selv: eieren oppretter repoet og slår på Pages.

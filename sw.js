@@ -27,7 +27,7 @@ self.addEventListener("install", function (e) {
 
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== CACHE; })
+    return Promise.all(keys.filter(function (k) { return k.indexOf("ssbstat-") === 0 && k !== CACHE; })
       .map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
@@ -37,21 +37,23 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") { return; }
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) { return; } // data.ssb.no m.fl. går rett til nettet
+  // slår bare opp i appens egen cache, aldri i andre apper på samme opphav
+  function lagret(r) {
+    return caches.open(CACHE).then(function (c) { return c.match(r, { ignoreSearch: true }); });
+  }
   if (req.mode === "navigate") {
     // nettverk først, lagret kopi hvis nettet svikter
     e.respondWith(fetch(req).then(function (res) {
-      var kopi = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(req, kopi); });
+      if (res && res.ok && res.status === 200) {
+        var kopi = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req, kopi); });
+      }
       return res;
     }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (r) {
-        return r || caches.match("index.html");
-      });
+      return lagret(req).then(function (r) { return r || lagret("index.html"); });
     }));
     return;
   }
   // appfiler: lagret kopi først
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (r) {
-    return r || fetch(req);
-  }));
+  e.respondWith(lagret(req).then(function (r) { return r || fetch(req); }));
 });
