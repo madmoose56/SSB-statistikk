@@ -1,0 +1,4 @@
+echarts 5.6.0
+Lisens: Apache-2.0 (https://github.com/apache/echarts)
+Hentet med npm pack echarts@5 (kun dist/echarts.min.js er kopiert hit).
+Oppdatering: bytt filen, oppdater dette notatet, og øk Versjon N og CACHE i sw.js.

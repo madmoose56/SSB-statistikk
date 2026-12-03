@@ -81,8 +81,7 @@
 <script src="js/charts.js"></script>
 <script src="js/regions.js"></script>
 <script src="js/export.js"></script>
-<!-- ECharts: CDN foreløpig, skal legges lokalt (oppgave 10) -->
-<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="lib/echarts.min.js"></script>
 <script>
 (function () {
   'use strict';
@@ -501,6 +500,12 @@
 
   window.App = App;
   App.init();
+
+  try {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  } catch (e) {}
 })();
 </script>
 </body>

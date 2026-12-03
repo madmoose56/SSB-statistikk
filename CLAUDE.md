@@ -15,18 +15,21 @@ PWA som lager delbare, ferdig formaterte diagram (PNG) av offisiell statistikk f
 - `js/regions.js` – regionvalg (norsk sortering) og grenseadvarsel fra KLASS (131 kommuner, 104 fylker; cache 30 dager).
 - `test/` – `node --test test/*.test.js` (ikke `node --test test/`). `scripts/verify-templates.js` kontrollerer maler mot SSB live (manuelt, sjelden).
 - `scripts/make-icons.js` – lager ikonene.
-- `manifest.webmanifest`, `icon-180.png`, `icon-512.png`, `personvern.html`, `support.html`. `sw.js` kommer senere.
+- `sw.js` – service worker (`CACHE = "ssbstat-vN"`): appfiler lagres ved første besøk (cache først, navigasjon nettverk først). Rører ikke data.ssb.no.
+- `lib/echarts.min.js` – ECharts lokalt (`lib/ECHARTS-VERSION.txt`).
+- `manifest.webmanifest`, `icon-180.png`, `icon-512.png`, `personvern.html`, `support.html`.
 
 ## Teknikk
 - SSB PxWebApi v2 `https://data.ssb.no/api/pxwebapi/v2` (json-stat2, CORS åpent, grense ca. 30 kall/min per IP; appen holder seg under det).
-- ECharts 5 (CDN foreløpig; skal legges lokalt før utgivelse).
+- ECharts 5.6.0 ligger lokalt i `lib/` (Apache-2.0), ingen CDN, slik at appen virker offline.
 - Diagrammet tegnes i full eksportstørrelse (1920×1080 eller 1080×1080) og skaleres ned på skjermen.
 
 ## Arbeidsregler (fra eieren)
 - Skriv norsk bokmål, kort og enkelt. Si tydelig hva som er testet lokalt og hva som ikke er det.
-- **Bump versjon i index.html og `CACHE` i sw.js ved utgivelse**, og legg en linje i «Logg».
+- **Bump «Versjon N» i index.html og `CACHE` i sw.js sammen ved utgivelse** (testen sjekker at tallene stemmer), og legg en linje i «Logg».
+- Nye filer som appen trenger offline (js, bilder, sider) må legges i `PRECACHE` i sw.js; testen `test/sw.test.js` varsler om noe mangler.
 - Ikke hamre SSBs API under testing.
 - Du kan ikke opprette GitHub-repo selv: eieren oppretter repoet og slår på Pages.
 
 ## Logg
-- v1: første utgave under arbeid.
+- v1: første utgave (alle 11 maler, eksport, offline).

@@ -27,7 +27,8 @@ test('alle lokale script-filer finnes og modulene er referert', function () {
 });
 
 test('ECharts-script er med', function () {
-  assert.ok(scriptSrcs().some(function (s) { return /echarts/.test(s); }));
+  assert.ok(scriptSrcs().indexOf('lib/echarts.min.js') >= 0);
+  assert.ok(fs.existsSync(path.join(root, 'lib/echarts.min.js')));
 });
 
 test('Versjon 1 vises', function () {
