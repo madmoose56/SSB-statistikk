@@ -186,6 +186,7 @@
     var top = t.top || 0;
     if (t.id === 'valg-storting-parti' || t.id === 'valg-kommune-parti') { top = 12; }
     if (t.share) { data = toShare(data); }
+    // Alle kategoriakser som ikke er tid sorteres (synkende etter siste serie); tidsaksen beholder rekkefølgen.
     if (t.xDim === 'Tid' && !top) {
       // tidsakse: behold rekkefølgen; dropp år uten tall bare når malen ber om det (valg-deltakelse)
       return t.dropEmpty ? orderByLast(data, { sort: false }) : data;

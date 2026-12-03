@@ -159,7 +159,7 @@
       st.chartType = t.chartType;
       st.aspect = '16:9';
       st.title = t.title;
-      st.subtitle = '';
+      st.subtitle = S.templates.initialSubtitle(t);
       st.period = { from: null, to: null };
       App.meta = null;
       App.clearChart();
@@ -250,7 +250,7 @@
       if (tid && (t.userChoices.indexOf('period') >= 0)) {
         var opts = [];
         tid.codes.forEach(function (c, i) {
-          if (!Array.isArray(t.selections.Tid) || t.selections.Tid.length <= 2 || t.selections.Tid.indexOf(c) >= 0) { opts.push([c, tid.labels[i]]); }
+          if (!Array.isArray(t.selections.Tid) || t.selections.Tid.length <= 2 || t.selections.Tid.indexOf(c) >= 0) { opts.push([c, S.format.formatPeriod(c)]); }
         });
         var sel = t.selections.Tid;
         if (Array.isArray(sel) || sel === '*') {
@@ -347,9 +347,10 @@
           if (token !== App.token) { return; }
           var data = S.ssb.toSeries(res.parsed, { xDim: t.xDim, seriesDim: t.seriesDim, fixed: App.fixedFor(t, sel), status: !!t.dropEmpty });
           data = App.shape(t, res.parsed, data);
+          if (t.xDim === 'Tid') { data = S.format.formatTimeAxis(data); }
           var tid = null;
           res.parsed.dimensions.forEach(function (d) { if (d.id === 'Tid') { tid = d; } });
-          var last = tid ? tid.labels[tid.labels.length - 1] : '–';
+          var last = tid ? S.format.formatPeriod(tid.codes[tid.codes.length - 1]) : '–';
           var date = S.format.formatDate(new Date(res.savedAt));
           App.data = { series: data, template: t, warning: null, savedAt: res.savedAt, source: 'Kilde: SSB, tabell ' + t.tableId + ' · hentet ' + date };
           $('status').textContent = 'Data fra ' + date + ' · siste periode ' + last + (res.stale ? ' (offline)' : '');

@@ -81,7 +81,8 @@
     },
     {
       id: 'innv-andel-kommune', theme: 'innvandring',
-      title: 'Andel innvandrere per kommune',
+      title: 'Andel innvandrere: kommuner med høyest andel',
+      defaultSubtitle: 'Kommuner med høyest andel innvandrere (topp 15). Små kommuner kan ha høy andel.',
       tableId: '09817',
       selections: { Region: '*', InnvandrKat: 'B-C', Landbakgrunn: '999', ContentsCode: 'AndelBefolkning', Tid: 'top(1)' },
       xDim: 'Region', seriesDim: 'ContentsCode', chartType: 'bar', unit: 'prosent av befolkningen', decimals: 1,
@@ -140,6 +141,9 @@
     return out;
   }
 
+  // Undertittel som står i feltet når malen velges (brukerens egne endringer overstyrer).
+  function initialSubtitle(t) { return (t && t.defaultSubtitle) || ''; }
+
   // Enhet og desimaler for valgt variant (variant kan overstyre malens), ellers malens egne.
   function displayFor(t, variantId) {
     var out = { unit: t.unit, decimals: t.decimals };
@@ -151,5 +155,5 @@
     return out;
   }
 
-  return { TEMPLATES: TEMPLATES, getTemplate: getTemplate, byTheme: byTheme, displayFor: displayFor };
+  return { TEMPLATES: TEMPLATES, getTemplate: getTemplate, byTheme: byTheme, displayFor: displayFor, initialSubtitle: initialSubtitle };
 });

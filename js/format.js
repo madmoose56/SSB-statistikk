@@ -23,5 +23,27 @@
     return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear();
   }
 
-  return { formatNumber: formatNumber, formatDate: formatDate };
+  // Norske månedsforkortelser (mars, juni og juli skrives ut, mai er kort nok).
+  var MONTHS = ['jan.', 'feb.', 'mars', 'apr.', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'];
+
+  // SSB-periodekode til visningstekst: 2026M10 -> 'okt. 2026', 2026K3 -> '3. kv. 2026'.
+  // År (2021) og alt annet returneres uendret.
+  function formatPeriod(code) {
+    var s = String(code === null || code === undefined ? '' : code);
+    var m = /^(\d{4})M(0[1-9]|1[0-2])$/.exec(s);
+    if (m) { return MONTHS[parseInt(m[2], 10) - 1] + ' ' + m[1]; }
+    m = /^(\d{4})K([1-4])$/.exec(s);
+    if (m) { return m[2] + '. kv. ' + m[1]; }
+    return s;
+  }
+
+  // Kopi av toSeries-data der kategoriene (tidsaksen) vises som lesbare perioder.
+  function formatTimeAxis(data) {
+    return {
+      categories: data.categories.map(formatPeriod),
+      series: data.series
+    };
+  }
+
+  return { formatNumber: formatNumber, formatDate: formatDate, formatPeriod: formatPeriod, formatTimeAxis: formatTimeAxis };
 });

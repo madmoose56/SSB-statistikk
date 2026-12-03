@@ -7,6 +7,7 @@ var fs = require('fs');
 var path = require('path');
 var ssb = require('../js/ssb.js');
 var templates = require('../js/templates.js');
+var format = require('../js/format.js');
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', file + '.json'), 'utf8'));
@@ -269,4 +270,33 @@ test('shapeData: valgmalene beholder topp 12 og sortering (uendret oppførsel)',
   assert.strictEqual(r.shaped.categories.length, 12);
   var o = ssb.orderByLast(r.raw, { top: 12 });
   assert.deepStrictEqual(r.shaped.categories, o.categories);
+});
+
+// ---- presentasjon: perioder og standard undertittel ----
+test('ledighet og KPI: tidsaksen får norske månedsnavn, ikke SSB-koder', function () {
+  ['arbeid-ledighet-sesongjustert', 'okon-kpi'].forEach(function (f) {
+    var r = run(f, f === 'okon-kpi' ? 'okon-kpi' : 'arbeid-ledighet', f === 'okon-kpi' ? 'kpi' : 'sesongjustert');
+    var out = format.formatTimeAxis(r.shaped);
+    assert.strictEqual(out.categories.length, 120);
+    assert.strictEqual(out.categories[0], 'nov. 2016');
+    assert.strictEqual(out.categories[119], 'okt. 2026');
+    out.categories.forEach(function (c) { assert.ok(!/M\d\d/.test(c), c); });
+  });
+  // årsakser (BNP) er uendret
+  assert.strictEqual(format.formatTimeAxis(run('okon-bnp', 'okon-bnp').shaped).categories[39], '2025');
+});
+
+test('innv-andel-kommune: standard undertittel oppgir utvalgsregelen og settes ved malvalg', function () {
+  var t = templates.getTemplate('innv-andel-kommune');
+  assert.strictEqual(t.defaultSubtitle, 'Kommuner med høyest andel innvandrere (topp 15). Små kommuner kan ha høy andel.');
+  assert.strictEqual(t.top, 15);
+  assert.ok(t.defaultSubtitle.indexOf('topp ' + t.top) > 0);
+  assert.strictEqual(templates.initialSubtitle(t), t.defaultSubtitle);
+  assert.strictEqual(templates.initialSubtitle(templates.getTemplate('okon-bnp')), '');
+  // siden bruker initialSubtitle ved malvalg og formatPeriod i status/periodevalg
+  var html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.indexOf('st.subtitle = S.templates.initialSubtitle(t)') > 0);
+  assert.ok(html.indexOf('S.format.formatTimeAxis(data)') > 0);
+  assert.ok(html.indexOf('S.format.formatPeriod(tid.codes[tid.codes.length - 1])') > 0);
+  assert.ok(html.indexOf('opts.push([c, S.format.formatPeriod(c)])') > 0);
 });
