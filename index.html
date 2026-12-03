@@ -30,6 +30,10 @@
   .error { background: #fdecea; color: #8a1c14; border: 1px solid #f3b8b3; border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; }
   .chartbox { background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: 100%; position: relative; }
   .chartinner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+  .btn { font: inherit; padding: 9px 16px; border: 1px solid var(--blue); border-radius: 8px; background: var(--blue); color: #fff; cursor: pointer; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .actions .msg { font-size: 14px; color: var(--muted); }
   .empty { color: var(--muted); padding: 40px 10px; text-align: center; }
   footer { max-width: 1400px; margin: 0 auto; padding: 8px 20px 28px; font-size: 14px; color: var(--muted); }
   footer a { color: var(--blue); }
@@ -56,6 +60,12 @@
     <div class="warn" id="boundary" hidden role="status"></div>
     <div class="error" id="error" hidden role="alert"></div>
     <div class="chartbox" id="chartbox"><div class="empty" id="empty">Velg et tema og en mal for å lage et diagram.</div><div class="chartinner" id="chart"></div></div>
+    <div class="actions">
+      <button class="btn" type="button" id="btnPng" disabled>Last ned PNG</button>
+      <button class="btn" type="button" id="btnSvg" disabled>Last ned SVG</button>
+      <button class="btn" type="button" id="btnCopy" disabled>Kopier bilde</button>
+      <span class="msg" id="exportMsg" role="status"></span>
+    </div>
   </main>
 </div>
 <footer>
@@ -70,6 +80,7 @@
 <script src="js/templates.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/regions.js"></script>
+<script src="js/export.js"></script>
 <!-- ECharts: CDN foreløpig, skal legges lokalt (oppgave 10) -->
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <script>
@@ -119,9 +130,13 @@
     meta: null,        // { tid: {codes, labels}, region: {codes, labels} } for valgt mal
     token: 0,
     chart: null,
+    lastOption: null,
     changes: {},       // klassifisering -> [{code, year, kind}] fra KLASS (cachet 30 dager)
 
     init: function () {
+      $('btnPng').onclick = function () { App.doExport('png'); };
+      $('btnSvg').onclick = function () { App.doExport('svg'); };
+      $('btnCopy').onclick = function () { App.doExport('copy'); };
       App.cache = S.cache.createCache({ storage: makeStorage() });
       App.limiter = S.cache.createLimiter({ max: 30, windowMs: 60000 });
       window.addEventListener('resize', App.fit);
@@ -408,6 +423,38 @@
       return parts.join('\n');
     },
 
+    // ---- eksport ----
+    setBusy: function () {
+      var off = !App.data || !App.chart;
+      ['btnPng', 'btnSvg', 'btnCopy'].forEach(function (id) { $(id).disabled = off; });
+    },
+    exportMsg: function (text) { $('exportMsg').textContent = text; },
+    doExport: function (kind) {
+      if (!App.data || !App.chart) { return; }
+      var X = S.exporter, st = App.state, t = App.data.template, now = new Date();
+      App.exportMsg('');
+      try {
+        if (kind === 'svg') {
+          var svg = X.exportSvg(App.lastOption, st.aspect);
+          X.download(new Blob([svg], { type: 'image/svg+xml' }), X.fileName(t, st.aspect, 'svg', now));
+          App.exportMsg('SVG lastet ned');
+          return;
+        }
+        X.exportPng(App.chart, st.aspect).then(function (blob) {
+          if (kind === 'png') {
+            X.download(blob, X.fileName(t, st.aspect, 'png', now));
+            App.exportMsg('PNG lastet ned');
+            return;
+          }
+          return X.copyPng(blob).then(function (ok) {
+            if (ok) { App.exportMsg('Kopiert'); return; }
+            X.download(blob, X.fileName(t, st.aspect, 'png', now));
+            App.exportMsg('Kunne ikke kopiere – lastet ned i stedet');
+          });
+        }).catch(function () { App.exportMsg('Eksport mislyktes'); });
+      } catch (e) { App.exportMsg('Eksport mislyktes'); }
+    },
+
     // ---- tegning ----
     clearChart: function () {
       App.data = null;
@@ -416,6 +463,8 @@
       $('chart').style.transform = '';
       $('chartbox').style.height = '';
       $('empty').hidden = false;
+      App.lastOption = null;
+      App.setBusy();
     },
 
     draw: function () {
@@ -435,6 +484,8 @@
       host.style.height = size.height + 'px';
       App.chart = window.echarts.init(host, null, { width: size.width, height: size.height });
       App.chart.setOption(opt);
+      App.lastOption = opt;
+      App.setBusy();
       App.fit();
     },
 

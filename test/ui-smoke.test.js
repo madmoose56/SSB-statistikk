@@ -21,7 +21,7 @@ test('alle lokale script-filer finnes og modulene er referert', function () {
   local.forEach(function (s) {
     assert.ok(fs.existsSync(path.join(root, s)), 'mangler ' + s);
   });
-  ['format', 'ssb', 'cache', 'templates', 'charts', 'regions'].forEach(function (name) {
+  ['format', 'ssb', 'cache', 'templates', 'charts', 'regions', 'export'].forEach(function (name) {
     assert.ok(local.indexOf('js/' + name + '.js') >= 0, 'js/' + name + '.js er ikke referert');
   });
 });
